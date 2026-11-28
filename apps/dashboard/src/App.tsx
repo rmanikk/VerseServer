@@ -24,6 +24,8 @@ import {
 import { useAuth } from "./auth/AuthContext";
 import LoginPage from "./auth/LoginPage";
 import SongSubmissionsPage from "./features/song-submissions/SongSubmissionsPage";
+import ArtistApplicationsPage from "./features/artist-applications/ArtistApplicationsPage";
+import ArtistsPage from "./features/artists/ArtistsPage";
 import "./App.css";
 
 const navigation = [
@@ -490,6 +492,10 @@ function App() {
             </>
                     ) : activePage === "Song Submissions" ? (
             <SongSubmissionsPage />
+          ) : activePage === "Artist Applications" ? (
+            <ArtistApplicationsPage />
+          ) : activePage === "Artists" ? (
+            <ArtistsPage />
           ) : (
             <section className="panel placeholder-panel">
               <div className="placeholder-icon">

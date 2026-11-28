@@ -1,6 +1,8 @@
 
 import { z } from "zod";
 
+const MAX_PHOTO_SIZE_BYTES = 10 * 1024 * 1024;
+
 export const createArtistApplicationSchema = z.object({
   applicantUserId: z
     .string()
@@ -30,3 +32,26 @@ export const reviewArtistApplicationSchema = z.object({
     .max(2000, "Review notes cannot exceed 2000 characters.")
     .optional(),
 });
+
+export const createArtistApplicationPhotoUploadSchema = z
+  .object({
+    applicationId: z.string().trim().min(1).max(128),
+    applicantUserId: z.string().trim().min(1).max(128),
+    contentType: z.enum([
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ]),
+    fileSizeBytes: z
+      .number()
+      .int()
+      .positive()
+      .max(MAX_PHOTO_SIZE_BYTES),
+  })
+  .strict();
+
+export const confirmArtistApplicationPhotoUploadSchema = z
+  .object({
+    applicantUserId: z.string().trim().min(1).max(128),
+  })
+  .strict();

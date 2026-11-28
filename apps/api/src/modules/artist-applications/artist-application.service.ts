@@ -183,6 +183,12 @@ export async function reviewArtistApplication(
         });
       }
 
+      if (!application.photoImageKey) {
+        throw new Error(
+          "A confirmed artist photo is required before approval.",
+        );
+      }
+
       const existingArtist =
         await transaction.artist.findFirst({
           where: {
@@ -208,6 +214,7 @@ export async function reviewArtistApplication(
           slug,
           bio: application.bio,
           ownerUserId: application.applicantUserId,
+          avatarImageKey: application.photoImageKey,
         },
       });
 
@@ -216,6 +223,7 @@ export async function reviewArtistApplication(
           where: {
             id: applicationId,
             status: "PENDING",
+            photoImageKey: application.photoImageKey,
           },
           data: {
             status: "APPROVED",
@@ -228,23 +236,23 @@ export async function reviewArtistApplication(
 
       if (result.count !== 1) {
         throw new Error(
-          "This application has already been reviewed.",
+          "This application has already been reviewed or its photo changed.",
         );
       }
 
       return {
-  ...application,
-  status: "APPROVED" as const,
-  reviewNotes: input.reviewNotes || null,
-  reviewedByAdminId: adminId,
-  reviewedAt: new Date(),
-  approvedArtistId: artist.id,
-  approvedArtist: artist,
-};
+        ...application,
+        status: "APPROVED" as const,
+        reviewNotes: input.reviewNotes || null,
+        reviewedByAdminId: adminId,
+        reviewedAt: new Date(),
+        approvedArtistId: artist.id,
+        approvedArtist: artist,
+      };
     },
     {
-  maxWait: 15_000,
-  timeout: 60_000,
-},
+      maxWait: 15_000,
+      timeout: 60_000,
+    },
   );
 }

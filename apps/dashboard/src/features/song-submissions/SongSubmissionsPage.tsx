@@ -146,7 +146,7 @@ export default function SongSubmissionsPage() {
   const [reviewError, setReviewError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loadSubmissions = useCallback(async () => {
+  const loadSubmissions = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError("");
 
@@ -162,22 +162,35 @@ export default function SongSubmissionsPage() {
 
       const response = await apiRequest<SubmissionListResponse>(
         `/api/v1/song-submissions/admin?${params.toString()}`,
+        { signal },
       );
 
-      setResult(response.data);
+      if (!signal?.aborted) {
+        setResult(response.data);
+      }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load song submissions.",
-      );
+      if (!signal?.aborted) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load song submissions.",
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
   }, [page, status]);
 
   useEffect(() => {
-    void loadSubmissions();
+    const controller = new AbortController();
+
+    void loadSubmissions(controller.signal);
+
+    return () => {
+      controller.abort();
+    };
   }, [loadSubmissions]);
 
   async function openDetails(submissionId: string) {

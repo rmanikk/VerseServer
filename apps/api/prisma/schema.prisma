@@ -117,8 +117,12 @@ model ArtistApplication {
   id                String                  @id @default(cuid())
 
   applicantUserId   String
-  proposedName      String
+    proposedName      String
   bio               String?                 @db.Text
+  photoImageKey       String?
+  photoUploadKey      String?
+  photoContentType    String?
+  photoFileSizeBytes  BigInt?
 
   status            ArtistApplicationStatus @default(PENDING)
 

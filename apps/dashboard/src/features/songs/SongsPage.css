@@ -753,3 +753,267 @@
     flex-direction: column;
   }
 }
+/* Searchable multi-select metadata fields */
+
+.songs-multi-select {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.songs-multi-select-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 39px;
+  padding: 0 11px;
+  color: #91a0aa;
+  background: var(--panel, #101c24);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 8px;
+}
+
+.songs-multi-select-search:focus-within {
+  border-color: rgba(73, 213, 197, 0.55);
+}
+
+.songs-multi-select-search input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 37px;
+  padding: 0;
+  color: var(--text, #f2f7f8);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 12px;
+}
+
+.songs-multi-select-search input::placeholder {
+  color: #71828c;
+}
+
+.songs-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.songs-selected-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 6px 9px;
+  color: #69ddce;
+  background: rgba(53, 201, 188, 0.1);
+  border: 1px solid rgba(73, 213, 197, 0.2);
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.songs-selected-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.songs-selected-chip button {
+  display: grid;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.songs-selected-chip button:hover {
+  color: #fff;
+}
+
+.songs-multi-select-options {
+  display: flex;
+  max-height: 155px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  padding: 5px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+}
+
+.songs-multi-select-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  color: #b8c4ca;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.songs-multi-select-option:hover {
+  color: #eaf5f5;
+  background: rgba(53, 201, 188, 0.07);
+}
+
+.songs-multi-select-option input {
+  width: 14px;
+  height: 14px;
+  accent-color: #49d5c5;
+}
+
+.songs-multi-select-empty {
+  padding: 11px;
+  color: #91a0aa;
+  font-size: 11px;
+}
+
+/* Permanent delete action */
+
+.song-row-actions button.song-delete-action {
+  color: #f28d8d;
+}
+
+.song-row-actions button.song-delete-action:hover {
+  color: #ffaaaa;
+  background: rgba(220, 75, 75, 0.1);
+  border-color: rgba(220, 75, 75, 0.22);
+}
+
+.song-row-actions button.song-delete-action:disabled {
+  opacity: 0.4;
+  cursor: wait;
+}
+/* Searchable metadata dropdown */
+.songs-multi-select {
+  position: relative;
+  width: 100%;
+}
+
+.songs-multi-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  color: #e8f0f1;
+  text-align: left;
+  background: rgba(5, 20, 22, 0.92);
+  border: 1px solid rgba(150, 190, 192, 0.2);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.songs-multi-select-trigger:hover,
+.songs-multi-select.is-open .songs-multi-select-trigger {
+  border-color: rgba(73, 213, 197, 0.7);
+}
+
+.songs-multi-select-trigger .placeholder {
+  color: #82999b;
+}
+
+.songs-multi-select-trigger-icon {
+  color: #49d5c5;
+  font-size: 19px;
+}
+
+.songs-multi-select-dropdown {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 100%;
+  padding: 8px;
+  background: #102326;
+  border: 1px solid rgba(73, 213, 197, 0.32);
+  border-radius: 10px;
+  box-shadow: 0 14px 35px rgba(0, 0, 0, 0.48);
+}
+
+.songs-multi-select-dropdown .songs-multi-select-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  min-height: 40px;
+  color: #8fa9aa;
+  background: rgba(3, 14, 16, 0.9);
+  border: 1px solid rgba(150, 190, 192, 0.2);
+  border-radius: 7px;
+}
+
+.songs-multi-select-dropdown .songs-multi-select-search input {
+  flex: 1;
+  min-width: 0;
+  color: #edf7f7;
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.songs-multi-select-dropdown .songs-multi-select-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 190px;
+  margin-top: 7px;
+  overflow-y: auto;
+}
+
+.songs-multi-select-dropdown .songs-multi-select-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 8px;
+  color: #d9e7e7;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.songs-multi-select-dropdown .songs-multi-select-option:hover,
+.songs-multi-select-dropdown .songs-multi-select-option.selected {
+  background: rgba(73, 213, 197, 0.12);
+}
+
+.songs-multi-select-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  color: #061b1b;
+  border: 1px solid rgba(160, 195, 195, 0.45);
+  border-radius: 4px;
+}
+
+.songs-multi-select-option.selected .songs-multi-select-check {
+  background: #49d5c5;
+  border-color: #49d5c5;
+}
+
+.songs-multi-select-clear {
+  display: inline-flex;
+  padding: 3px;
+  color: #a9c0c0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+

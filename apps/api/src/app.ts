@@ -10,6 +10,7 @@ import songRequestRoutes from "./modules/song-requests/song-request.routes.js";
 import artistApplicationRoutes from "./modules/artist-applications/artist-application.routes.js";
 import songSubmissionRoutes from "./modules/song-submissions/song-submission.routes.js";
 import songRoutes from "./modules/songs/song.routes.js";
+import dashboardRoutes from "./modules/dashboard/dashboard.routes.js";
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.use("/api/v1/song-requests", songRequestRoutes);
 app.use("/api/v1/artist-applications", artistApplicationRoutes);
 app.use("/api/v1/song-submissions", songSubmissionRoutes);
 app.use("/api/v1/songs", songRoutes);
+app.use("/api/v1/dashboard", dashboardRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({

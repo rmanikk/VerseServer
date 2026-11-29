@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -29,16 +30,8 @@ type ArtistOption = {
   slug: string;
 };
 
-type AlbumOption = {
-  id: string;
-  title: string;
-  slug: string;
-  status: string;
-};
-
 type MetadataOptions = {
   artists: ArtistOption[];
-  albums: AlbumOption[];
   genres: { id: string; name: string; slug: string }[];
   moods: { id: string; name: string; slug: string }[];
 };
@@ -56,7 +49,6 @@ type Song = {
   isExplicit: boolean;
   publishedAt: string | null;
   createdAt: string;
-  album: { id: string; title: string } | null;
   artists: {
     role: string;
     position: number;
@@ -86,6 +78,139 @@ type UploadResponse = {
   };
 };
 
+type MetadataChoice = {
+  id: string;
+  name: string;
+  slug: string;
+};
+
+type SearchableMultiSelectProps = {
+  label: string;
+  placeholder: string;
+  emptyMessage: string;
+  options: MetadataChoice[];
+  selectedIds: string[];
+  onToggle: (id: string) => void;
+};
+
+function SearchableMultiSelect({
+  label,
+  placeholder,
+  emptyMessage,
+  options,
+  selectedIds,
+  onToggle,
+}: SearchableMultiSelectProps) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+
+  const selectedOptions = selectedIds
+    .map((id) => options.find((option) => option.id === id))
+    .filter((option): option is MetadataChoice => Boolean(option));
+
+  const filteredOptions = options.filter((option) =>
+    option.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+
+  return (
+    <div
+      className={`songs-multi-select ${open ? "is-open" : ""}`}
+      onBlur={(event) => {
+        const nextTarget = event.relatedTarget;
+        if (
+          !(nextTarget instanceof Node) ||
+          !event.currentTarget.contains(nextTarget)
+        ) {
+          setOpen(false);
+        }
+      }}
+    >
+      <button
+        type="button"
+        className="songs-multi-select-trigger"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className={selectedOptions.length ? "has-selection" : "placeholder"}>
+          {selectedOptions.length
+            ? `${selectedOptions.length} ${label.toLowerCase()} selected`
+            : `Select ${label.toLowerCase()}...`}
+        </span>
+        <span className="songs-multi-select-trigger-icon">⌄</span>
+      </button>
+
+      {open && (
+        <div className="songs-multi-select-dropdown">
+          <div className="songs-multi-select-search">
+            <Search size={15} />
+            <input
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={placeholder}
+              aria-label={`Search ${label.toLowerCase()}`}
+            />
+            {query && (
+              <button
+                type="button"
+                className="songs-multi-select-clear"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          <div className="songs-multi-select-options">
+            {filteredOptions.map((option) => {
+              const checked = selectedIds.includes(option.id);
+
+              return (
+                <button
+                  type="button"
+                  className={`songs-multi-select-option ${checked ? "selected" : ""}`}
+                  key={option.id}
+                  onClick={() => onToggle(option.id)}
+                >
+                  <span className="songs-multi-select-check">
+                    {checked ? <Check size={14} /> : null}
+                  </span>
+                  <span>{option.name}</span>
+                </button>
+              );
+            })}
+
+            {filteredOptions.length === 0 && (
+              <div className="songs-multi-select-empty">
+                {options.length === 0 ? emptyMessage : "No matching results."}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {selectedOptions.length > 0 && (
+        <div className="songs-selected-chips">
+          {selectedOptions.map((option) => (
+            <span className="songs-selected-chip" key={option.id}>
+              <span>{option.name}</span>
+              <button
+                type="button"
+                onClick={() => onToggle(option.id)}
+                aria-label={`Remove ${option.name}`}
+                title={`Remove ${option.name}`}
+              >
+                <X size={13} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 type SongForm = {
   title: string;
   description: string;
@@ -93,7 +218,6 @@ type SongForm = {
   releaseDate: string;
   language: string;
   isExplicit: boolean;
-  albumId: string;
   artistIds: string[];
   genreIds: string[];
   moodIds: string[];
@@ -107,7 +231,6 @@ const emptyForm: SongForm = {
   releaseDate: "",
   language: "Nepali",
   isExplicit: false,
-  albumId: "",
   artistIds: [],
   genreIds: [],
   moodIds: [],
@@ -158,7 +281,6 @@ function toForm(song: Song): SongForm {
       : "",
     language: song.language ?? "",
     isExplicit: song.isExplicit,
-    albumId: song.album?.id ?? "",
     artistIds: song.artists
       .sort((a, b) => a.position - b.position)
       .map((credit) => credit.artist.id),
@@ -172,13 +294,13 @@ export default function SongsPage() {
   const [songs, setSongs] = useState<Song[]>([]);
   const [metadata, setMetadata] = useState<MetadataOptions>({
     artists: [],
-    albums: [],
     genres: [],
     moods: [],
   });
   const [loading, setLoading] = useState(true);
   const [metadataLoading, setMetadataLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingSongId, setDeletingSongId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -342,8 +464,7 @@ export default function SongsPage() {
       { method: "POST" },
     );
   };
-
-  const saveSong = async (event: React.FormEvent<HTMLFormElement>) => {
+    const saveSong = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
     setNotice("");
@@ -393,7 +514,6 @@ export default function SongsPage() {
           : undefined,
         language: form.language.trim() || undefined,
         isExplicit: form.isExplicit,
-        albumId: form.albumId || null,
         artistCredits,
         genreIds: form.genreIds,
         moodIds: form.moodIds,
@@ -472,6 +592,43 @@ export default function SongsPage() {
       setError(
         err instanceof Error ? err.message : `Could not ${action} this song.`,
       );
+    }
+  };
+
+  const permanentlyDeleteSong = async (song: Song) => {
+    if (song.status !== "ARCHIVED" || song.source !== "ADMIN_UPLOAD") {
+      setError(
+        "Only archived admin-uploaded songs can be permanently deleted here.",
+      );
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Permanently delete "${song.title}"? This cannot be undone and removes its stored audio files.`,
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setNotice("");
+    setDeletingSongId(song.id);
+
+    try {
+      await apiRequest(
+        `/api/v1/songs/admin/${encodeURIComponent(song.id)}`,
+        { method: "DELETE" },
+      );
+
+      setNotice(`"${song.title}" was permanently deleted.`);
+      await loadSongs();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not permanently delete this song.",
+      );
+    } finally {
+      setDeletingSongId(null);
     }
   };
 
@@ -597,7 +754,6 @@ export default function SongsPage() {
               <tr>
                 <th>Song</th>
                 <th>Artist</th>
-                <th>Album</th>
                 <th>Duration</th>
                 <th>Audio</th>
                 <th>Status</th>
@@ -631,9 +787,8 @@ export default function SongsPage() {
                           "—"}
                       </div>
                     </td>
-                    <td>{song.album?.title || "—"}</td>
                     <td>{formatDuration(song.durationSeconds)}</td>
-                    <td>
+                                        <td>
                       {readyAsset ? (
                         <span className="song-audio-ready">
                           <Check size={14} /> {formatFileSize(readyAsset.fileSizeBytes)}
@@ -659,14 +814,32 @@ export default function SongsPage() {
                           <Edit3 size={16} />
                         </button>
                         {song.status === "ARCHIVED" ? (
-                          <button
-                            type="button"
-                            title="Restore song"
-                            aria-label={`Restore ${song.title}`}
-                            onClick={() => void changeSongStatus(song, "restore")}
-                          >
-                            <RefreshCw size={16} />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              title="Restore song"
+                              aria-label={`Restore ${song.title}`}
+                              onClick={() => void changeSongStatus(song, "restore")}
+                            >
+                              <RefreshCw size={16} />
+                            </button>
+                            {song.source === "ADMIN_UPLOAD" && (
+                              <button
+                                type="button"
+                                className="song-delete-action"
+                                title="Permanently delete song"
+                                aria-label={`Permanently delete ${song.title}`}
+                                disabled={deletingSongId === song.id}
+                                onClick={() => void permanentlyDeleteSong(song)}
+                              >
+                                {deletingSongId === song.id ? (
+                                  <LoaderCircle className="songs-spinner" size={16} />
+                                ) : (
+                                  <Trash2 size={16} />
+                                )}
+                              </button>
+                            )}
+                          </>
                         ) : (
                           <button
                             type="button"
@@ -784,21 +957,6 @@ export default function SongsPage() {
                   />
                 </label>
 
-                <label className="songs-field">
-                  <span>Album</span>
-                  <select
-                    value={form.albumId}
-                    onChange={(event) => updateForm("albumId", event.target.value)}
-                  >
-                    <option value="">No album</option>
-                    {metadata.albums.map((album) => (
-                      <option key={album.id} value={album.id}>
-                        {album.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
                 <label className="songs-field songs-field-full">
                   <span>Description</span>
                   <textarea
@@ -814,59 +972,38 @@ export default function SongsPage() {
 
                 <div className="songs-field songs-field-full">
                   <span>Artists * (first selected artist is primary)</span>
-                  <div className="songs-option-grid">
-                    {metadata.artists.map((artist) => (
-                      <label className="songs-check-option" key={artist.id}>
-                        <input
-                          type="checkbox"
-                          checked={form.artistIds.includes(artist.id)}
-                          onChange={() => toggleSelection("artistIds", artist.id)}
-                        />
-                        <span>{artist.name}</span>
-                      </label>
-                    ))}
-                    {metadata.artists.length === 0 && (
-                      <small>No active artists available. Add an artist first.</small>
-                    )}
-                  </div>
+                  <SearchableMultiSelect
+                    label="Artists"
+                    placeholder="Search existing artists..."
+                    emptyMessage="No active artists available. Add an artist first."
+                    options={metadata.artists}
+                    selectedIds={form.artistIds}
+                    onToggle={(id) => toggleSelection("artistIds", id)}
+                  />
                 </div>
 
                 <div className="songs-field songs-field-full">
                   <span>Genres</span>
-                  <div className="songs-option-grid">
-                    {metadata.genres.map((genre) => (
-                      <label className="songs-check-option" key={genre.id}>
-                        <input
-                          type="checkbox"
-                          checked={form.genreIds.includes(genre.id)}
-                          onChange={() => toggleSelection("genreIds", genre.id)}
-                        />
-                        <span>{genre.name}</span>
-                      </label>
-                    ))}
-                    {metadata.genres.length === 0 && (
-                      <small>No genres have been created yet.</small>
-                    )}
-                  </div>
+                  <SearchableMultiSelect
+                    label="Genres"
+                    placeholder="Search existing genres..."
+                    emptyMessage="No genres have been created yet."
+                    options={metadata.genres}
+                    selectedIds={form.genreIds}
+                    onToggle={(id) => toggleSelection("genreIds", id)}
+                  />
                 </div>
 
                 <div className="songs-field songs-field-full">
                   <span>Moods</span>
-                  <div className="songs-option-grid">
-                    {metadata.moods.map((mood) => (
-                      <label className="songs-check-option" key={mood.id}>
-                        <input
-                          type="checkbox"
-                          checked={form.moodIds.includes(mood.id)}
-                          onChange={() => toggleSelection("moodIds", mood.id)}
-                        />
-                        <span>{mood.name}</span>
-                      </label>
-                    ))}
-                    {metadata.moods.length === 0 && (
-                      <small>No moods have been created yet.</small>
-                    )}
-                  </div>
+                  <SearchableMultiSelect
+                    label="Moods"
+                    placeholder="Search existing moods..."
+                    emptyMessage="No moods have been created yet."
+                    options={metadata.moods}
+                    selectedIds={form.moodIds}
+                    onToggle={(id) => toggleSelection("moodIds", id)}
+                  />
                 </div>
 
                 <label className="songs-explicit-option songs-field-full">

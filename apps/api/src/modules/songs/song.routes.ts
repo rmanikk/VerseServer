@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import {
@@ -5,9 +6,7 @@ import {
   getSongBySlugController,
 } from "./song.controller.js";
 
-import {
-  getSongPlaybackController,
-} from "./song-playback.controller.js";
+import { getSongPlaybackController } from "./song-playback.controller.js";
 
 import { requireAdmin } from "../../middleware/admin-auth.middleware.js";
 
@@ -20,42 +19,58 @@ import {
   updateAdminSongController,
   archiveAdminSongController,
   restoreAdminSongController,
+  permanentlyDeleteAdminSongController,
 } from "./song-admin.controller.js";
 
 const router = Router();
 
 // Admin song management routes.
 router.get("/admin", requireAdmin, listAdminSongsController);
+
 router.get(
   "/admin/metadata-options",
   requireAdmin,
   getAdminSongMetadataOptionsController,
 );
+
 router.post("/admin", requireAdmin, createAdminSongController);
+
 router.post(
   "/admin/audio-upload-urls",
   requireAdmin,
   createAdminSongAudioUploadController,
 );
+
 router.post(
   "/admin/audio-assets/:audioAssetId/confirm",
   requireAdmin,
   confirmAdminSongAudioUploadController,
 );
+
 router.patch(
   "/admin/:songId",
   requireAdmin,
   updateAdminSongController,
 );
+
 router.patch(
   "/admin/:songId/archive",
   requireAdmin,
   archiveAdminSongController,
 );
+
 router.patch(
   "/admin/:songId/restore",
   requireAdmin,
   restoreAdminSongController,
+);
+
+// Permanent deletion is a separate DELETE endpoint.
+// The service must enforce that the song is archived.
+router.delete(
+  "/admin/:songId",
+  requireAdmin,
+  permanentlyDeleteAdminSongController,
 );
 
 // Public catalogue routes.

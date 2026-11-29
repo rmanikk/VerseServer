@@ -1,3 +1,4 @@
+
 import type { Request, Response, NextFunction } from "express";
 import { z } from "zod";
 
@@ -17,6 +18,7 @@ import {
   updateAdminSong,
   archiveAdminSong,
   restoreAdminSong,
+  permanentlyDeleteAdminSong,
 } from "./song-admin.service.js";
 
 const listAdminSongsQuerySchema = z
@@ -148,8 +150,8 @@ export async function updateAdminSongController(
     const params = adminSongIdSchema.parse({
       songId: req.params.songId,
     });
-    const input = updateAdminSongSchema.parse(req.body);
 
+    const input = updateAdminSongSchema.parse(req.body);
     const song = await updateAdminSong(params.songId, input);
 
     return res.status(200).json({
@@ -171,6 +173,7 @@ export async function archiveAdminSongController(
     const params = adminSongIdSchema.parse({
       songId: req.params.songId,
     });
+
     const song = await archiveAdminSong(params.songId);
 
     return res.status(200).json({
@@ -192,12 +195,35 @@ export async function restoreAdminSongController(
     const params = adminSongIdSchema.parse({
       songId: req.params.songId,
     });
+
     const song = await restoreAdminSong(params.songId);
 
     return res.status(200).json({
       success: true,
       message: "Song restored and published successfully.",
       data: song,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function permanentlyDeleteAdminSongController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const params = adminSongIdSchema.parse({
+      songId: req.params.songId,
+    });
+
+    const result = await permanentlyDeleteAdminSong(params.songId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Archived song permanently deleted.",
+      data: result,
     });
   } catch (error) {
     return next(error);

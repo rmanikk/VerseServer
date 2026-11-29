@@ -5,6 +5,7 @@ import {
   HeadObjectCommand,
   PutObjectCommand,
   GetObjectCommand,
+  DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -116,4 +117,23 @@ export async function getB2ObjectMetadata(
 
     throw error;
   }
+}
+
+/**
+ * Permanently deletes an object from the configured B2 bucket.
+ * Calling this for an already-missing object is safe.
+ */
+export async function deleteB2Object(
+  objectKey: string,
+): Promise<void> {
+  if (!objectKey.trim()) {
+    throw new Error("A valid B2 object key is required.");
+  }
+
+  await b2Client.send(
+    new DeleteObjectCommand({
+      Bucket: env.B2_BUCKET_NAME,
+      Key: objectKey,
+    }),
+  );
 }

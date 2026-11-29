@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   UserRound,
   X,
 } from "lucide-react";
@@ -32,7 +33,6 @@ type Artist = {
   moods?: { id: string; name: string; slug: string }[];
   _count?: {
     songs: number;
-    albums: number;
     applications: number;
   };
 };
@@ -320,6 +320,43 @@ export default function ArtistsPage() {
     }
   }
 
+
+  async function deleteArtist(artist: Artist) {
+    if (artist.status !== "INACTIVE") {
+      setToast({
+        type: "error",
+        message: "Archive the artist before permanently deleting it.",
+      });
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Permanently delete "${artist.name}"? This cannot be undone. Artists linked to songs or submissions cannot be deleted.`,
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+
+    try {
+      const response = await apiRequest<{ message?: string }>(
+        `/api/v1/artists/admin/${encodeURIComponent(artist.id)}`,
+        { method: "DELETE" },
+      );
+
+      setToast({
+        type: "success",
+        message: response.message ?? `Artist "${artist.name}" permanently deleted.`,
+      });
+
+      await loadArtists();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Unable to delete artist.";
+      setToast({ type: "error", message });
+    }
+  }
+
   const activeCount = artists.filter((artist) => artist.status === "ACTIVE").length;
   const suspendedCount = artists.filter((artist) => artist.status === "SUSPENDED").length;
   const archivedCount = artists.filter((artist) => artist.status === "INACTIVE").length;
@@ -421,7 +458,6 @@ export default function ArtistsPage() {
               <th>Artist</th>
               <th>Status</th>
               <th>Songs</th>
-              <th>Albums</th>
               <th>Applications</th>
               <th>Created</th>
               <th>Actions</th>
@@ -431,14 +467,14 @@ export default function ArtistsPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7} className="artist-empty">
+                <td colSpan={6} className="artist-empty">
                   <LoaderCircle size={22} className="artist-spinning" />
                   Loading artists...
                 </td>
               </tr>
             ) : filteredArtists.length === 0 ? (
               <tr>
-                <td colSpan={7} className="artist-empty">
+                <td colSpan={6} className="artist-empty">
                   <UserRound size={24} />
                   <strong>No artists found</strong>
                   <span>Try another search or add a new artist.</span>
@@ -462,7 +498,6 @@ export default function ArtistsPage() {
                     <StatusBadge status={artist.status} />
                   </td>
                   <td>{artist._count?.songs ?? 0}</td>
-                  <td>{artist._count?.albums ?? 0}</td>
                   <td>{artist._count?.applications ?? 0}</td>
                   <td>
                     {new Date(artist.createdAt).toLocaleDateString()}
@@ -501,6 +536,18 @@ export default function ArtistsPage() {
                           <X size={15} />
                         </button>
                       )}
+
+                      {artist.status === "INACTIVE" && (
+                        <button
+                          className="artist-delete-action"
+                          onClick={() => void deleteArtist(artist)}
+                          title="Permanently delete artist"
+                          aria-label={`Permanently delete ${artist.name}`}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+
                     </div>
                   </td>
                 </tr>

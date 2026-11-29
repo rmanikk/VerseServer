@@ -1,0 +1,143 @@
+.overview-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.overview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #8995a7;
+  font-size: 12px;
+}
+
+.overview-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #263342;
+  border-radius: 8px;
+  background: #111b27;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.overview-toolbar button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.overview-spinning {
+  animation: overview-spin 1s linear infinite;
+}
+
+@keyframes overview-spin {
+  to { transform: rotate(360deg); }
+}
+
+.overview-error {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 1px solid #713b42;
+  border-radius: 9px;
+  background: #291a20;
+  color: #f0a5aa;
+  font-size: 13px;
+}
+
+.overview-error button {
+  border: 0;
+  background: transparent;
+  color: #fff;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.overview-page .stat-card {
+  min-width: 0;
+}
+
+.overview-page .stat-footer {
+  color: #8995a7;
+}
+
+.overview-page .activity-item {
+  gap: 13px;
+}
+
+.overview-page .activity-description {
+  min-width: 0;
+}
+
+.overview-page .activity-description span {
+  overflow-wrap: anywhere;
+}
+
+.overview-page .activity-description small {
+  display: block;
+  margin-top: 4px;
+  color: #35c9bc;
+  font-size: 10px;
+  text-transform: capitalize;
+}
+
+.overview-page .activity-item time {
+  max-width: 125px;
+  color: #7f8b9d;
+  font-size: 11px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.overview-empty {
+  padding: 24px 8px;
+  color: #8995a7;
+  font-size: 13px;
+  text-align: center;
+}
+
+.overview-loading-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.overview-skeleton {
+  display: block;
+  width: 45%;
+  height: 12px;
+  border-radius: 5px;
+  background: #202c3a;
+  animation: overview-pulse 1.4s ease-in-out infinite;
+}
+
+.overview-skeleton-value {
+  width: 35%;
+  height: 30px;
+}
+
+.overview-skeleton-detail {
+  width: 75%;
+}
+
+@keyframes overview-pulse {
+  50% { opacity: 0.45; }
+}
+
+@media (max-width: 640px) {
+  .overview-page .activity-item {
+    flex-wrap: wrap;
+  }
+
+  .overview-page .activity-item time {
+    width: 100%;
+    max-width: none;
+    padding-left: 43px;
+    text-align: left;
+  }
+}

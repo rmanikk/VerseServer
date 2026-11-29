@@ -5,6 +5,7 @@ import {
   createB2UploadUrl,
   createB2DownloadUrl,
   getB2ObjectMetadata,
+  deleteB2Object,
 } from "../../services/b2-storage.service.js";
 
 import type {
@@ -109,7 +110,6 @@ export async function listAdminArtists() {
       _count: {
         select: {
           songs: true,
-          albums: true,
           applications: true,
         },
       },
@@ -137,7 +137,6 @@ export async function getAdminArtistById(artistId: string) {
       _count: {
         select: {
           songs: true,
-          albums: true,
           applications: true,
         },
       },
@@ -229,6 +228,65 @@ export async function updateAdminArtistStatus(
     where: { id: artistId },
     data: { status },
   });
+}
+
+
+export async function deleteAdminArtist(artistId: string) {
+  const deletedArtist = await prisma.$transaction(async (tx) => {
+    const artist = await tx.artist.findUnique({
+      where: { id: artistId },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        avatarImageKey: true,
+        coverImageKey: true,
+        _count: {
+          select: {
+            songs: true,
+            submissions: true,
+          },
+        },
+      },
+    });
+
+    if (!artist) throw new Error("Artist not found.");
+
+    if (artist.status !== ArtistStatus.INACTIVE) {
+      throw new Error("Only archived artists can be permanently deleted.");
+    }
+
+    const { songs, submissions } = artist._count;
+
+    if (songs > 0 || submissions > 0) {
+      throw new Error(
+        `Cannot delete ${artist.name}. It is still linked to ${songs} song(s) and ${submissions} submission(s). Reassign or remove those links first.`,
+      );
+    }
+
+    await tx.artist.delete({ where: { id: artistId } });
+
+    return {
+      name: artist.name,
+      imageKeys: [artist.avatarImageKey, artist.coverImageKey].filter(
+        (key): key is string => Boolean(key),
+      ),
+    };
+  });
+
+  const uniqueImageKeys = [...new Set(deletedArtist.imageKeys)];
+
+  const cleanupResults = await Promise.allSettled(
+    uniqueImageKeys.map((objectKey) => deleteB2Object(objectKey)),
+  );
+
+  return {
+    name: deletedArtist.name,
+    deleted: true,
+    storageCleanupFailed: cleanupResults.filter(
+      (result) => result.status === "rejected",
+    ).length,
+  };
 }
 
 export async function createAdminArtistPhotoUpload(input: PhotoUploadInput) {

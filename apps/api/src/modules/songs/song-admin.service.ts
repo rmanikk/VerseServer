@@ -13,6 +13,7 @@ import { env } from "../../config/env.js";
 import {
   createB2UploadUrl,
   getB2ObjectMetadata,
+  deleteB2Object,
 } from "../../services/b2-storage.service.js";
 
 import type {
@@ -56,7 +57,6 @@ async function createUniqueSongSlug(title: string) {
 
 async function validateSongRelations(input: {
   artistCredits?: CreateAdminSongInput["artistCredits"];
-  albumId?: string | null;
   genreIds?: string[];
   moodIds?: string[];
 }) {
@@ -73,17 +73,6 @@ async function validateSongRelations(input: {
 
     if (artists.length !== artistIds.length) {
       throw new Error("One or more selected artists are unavailable.");
-    }
-  }
-
-  if (input.albumId) {
-    const album = await prisma.album.findUnique({
-      where: { id: input.albumId },
-      select: { id: true },
-    });
-
-    if (!album) {
-      throw new Error("Selected album not found.");
     }
   }
 
@@ -159,9 +148,6 @@ export async function listAdminSongs(input?: {
         publishedAt: true,
         createdAt: true,
         updatedAt: true,
-        album: {
-          select: { id: true, title: true },
-        },
         artists: {
           orderBy: { position: "asc" },
           select: {
@@ -216,16 +202,11 @@ export async function listAdminSongs(input?: {
 }
 
 export async function getAdminSongMetadataOptions() {
-  const [artists, albums, genres, moods] = await Promise.all([
+  const [artists, genres, moods] = await Promise.all([
     prisma.artist.findMany({
       where: { status: ArtistStatus.ACTIVE },
       select: { id: true, name: true, slug: true },
       orderBy: { name: "asc" },
-    }),
-    prisma.album.findMany({
-      where: { status: { not: "ARCHIVED" } },
-      select: { id: true, title: true, slug: true, status: true },
-      orderBy: { title: "asc" },
     }),
     prisma.genre.findMany({
       select: { id: true, name: true, slug: true },
@@ -237,7 +218,7 @@ export async function getAdminSongMetadataOptions() {
     }),
   ]);
 
-  return { artists, albums, genres, moods };
+  return { artists, genres, moods };
 }
 
 export async function createAdminSong(input: CreateAdminSongInput) {
@@ -254,7 +235,6 @@ export async function createAdminSong(input: CreateAdminSongInput) {
       releaseDate: input.releaseDate ? new Date(input.releaseDate) : null,
       language: input.language ?? null,
       isExplicit: input.isExplicit,
-      albumId: input.albumId ?? null,
       status: SongStatus.DRAFT,
       source: SongSource.ADMIN_UPLOAD,
       artists: {
@@ -505,7 +485,6 @@ export async function updateAdminSong(
     releaseDate?: Date | null;
     language?: string | null;
     isExplicit?: boolean;
-    albumId?: string | null;
     artists?: {
       deleteMany: Record<string, never>;
       create: {
@@ -548,10 +527,6 @@ export async function updateAdminSong(
     data.isExplicit = input.isExplicit;
   }
 
-  if (input.albumId !== undefined) {
-    data.albumId = input.albumId;
-  }
-
   if (input.artistCredits !== undefined) {
     data.artists = {
       deleteMany: {},
@@ -588,7 +563,6 @@ export async function updateAdminSong(
       releaseDate: true,
       language: true,
       isExplicit: true,
-      albumId: true,
       updatedAt: true,
     },
   });
@@ -676,4 +650,83 @@ export async function restoreAdminSong(songId: string) {
       publishedAt: true,
     },
   });
+}
+/**
+ * Permanently deletes an archived, admin-managed song.
+ *
+ * Artist-submitted songs and songs with submission history are protected.
+ * B2 objects are removed before the database record is deleted.
+ */
+export async function permanentlyDeleteAdminSong(songId: string) {
+  const song = await prisma.song.findUnique({
+    where: { id: songId },
+    select: {
+      id: true,
+      title: true,
+      source: true,
+      status: true,
+      coverImageKey: true,
+      audioAssets: {
+        select: {
+          objectKey: true,
+        },
+      },
+      submissions: {
+        select: { id: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!song) {
+    throw new Error("Song not found.");
+  }
+
+  if (song.source !== SongSource.ADMIN_UPLOAD) {
+    throw new Error(
+      "Artist-submitted songs cannot be permanently deleted here.",
+    );
+  }
+
+  if (song.status !== SongStatus.ARCHIVED) {
+    throw new Error(
+      "Only archived songs can be permanently deleted.",
+    );
+  }
+
+  if (song.submissions.length > 0) {
+    throw new Error(
+      "This song has submission records and cannot be permanently deleted.",
+    );
+  }
+
+  // Collect unique storage keys.
+  const objectKeys = new Set<string>();
+
+  for (const asset of song.audioAssets) {
+    if (asset.objectKey) {
+      objectKeys.add(asset.objectKey);
+    }
+  }
+
+  if (song.coverImageKey) {
+    objectKeys.add(song.coverImageKey);
+  }
+
+  // Remove storage objects before deleting the database record.
+  // If B2 fails, the database record remains available for retry.
+  for (const objectKey of objectKeys) {
+    await deleteB2Object(objectKey);
+  }
+
+  // Prisma relations use cascade or SetNull as defined in schema.prisma.
+  await prisma.song.delete({
+    where: { id: songId },
+  });
+
+  return {
+    id: song.id,
+    title: song.title,
+    deleted: true,
+  };
 }

@@ -690,3 +690,15 @@
     max-width: none;
   }
 }
+
+
+.artist-row-actions button.artist-delete-action {
+  color: #f08b8b;
+  border-color: rgba(220, 75, 75, 0.25);
+}
+
+.artist-row-actions button.artist-delete-action:hover {
+  color: #ffffff;
+  background: rgba(190, 45, 45, 0.2);
+  border-color: rgba(220, 75, 75, 0.65);
+}

@@ -13,10 +13,6 @@ const publicSongWhere = {
   },
 };
 
-const publicAlbumWhere = {
-  status: "PUBLISHED" as const,
-};
-
 export async function getArtists() {
   return prisma.artist.findMany({
     where: {
@@ -51,11 +47,6 @@ export async function getArtists() {
           songs: {
             where: {
               song: publicSongWhere,
-            },
-          },
-          albums: {
-            where: {
-              album: publicAlbumWhere,
             },
           },
         },
@@ -125,25 +116,6 @@ export async function getArtistBySlug(slug: string) {
         },
       },
 
-      albums: {
-        where: {
-          album: publicAlbumWhere,
-        },
-
-        select: {
-          role: true,
-
-          album: {
-            select: {
-              id: true,
-              title: true,
-              slug: true,
-              coverImageKey: true,
-              releaseDate: true,
-            },
-          },
-        },
-      },
     },
   });
 }

@@ -47,11 +47,6 @@ enum SubmissionStatus {
   WITHDRAWN
 }
 
-enum AlbumStatus {
-  DRAFT
-  PUBLISHED
-  ARCHIVED
-}
 
 enum ArtistCreditRole {
   PRIMARY
@@ -94,7 +89,6 @@ model Artist {
   coverImageKey  String?
 
   songs          SongArtist[]
-  albums         AlbumArtist[]
 
   genres         Genre[] @relation("ArtistGenres")
   moods          Mood[]  @relation("ArtistMoods")
@@ -142,29 +136,8 @@ model ArtistApplication {
 }
 
 // ==========================================
-// ALBUMS
 // ==========================================
 
-model Album {
-  id            String      @id @default(cuid())
-
-  title         String
-  slug          String      @unique
-  description   String?     @db.Text
-
-  releaseDate   DateTime?
-  coverImageKey String?
-
-  status        AlbumStatus @default(DRAFT)
-
-  artists       AlbumArtist[]
-  songs         Song[]
-
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  @@index([status])
-}
 
 // ==========================================
 // SONGS
@@ -187,8 +160,6 @@ model Song {
 
   coverImageKey   String?
 
-  albumId         String?
-  album           Album? @relation(fields: [albumId], references: [id], onDelete: SetNull)
 
   artists         SongArtist[]
   genres          Genre[]    @relation("SongGenres")
@@ -209,7 +180,6 @@ model Song {
   updatedAt       DateTime @updatedAt
 
   @@index([status, createdAt])
-  @@index([albumId])
   @@index([releaseDate])
 }
 
@@ -234,23 +204,8 @@ model SongArtist {
 }
 
 // ==========================================
-// ALBUM ARTISTS
 // ==========================================
 
-model AlbumArtist {
-  id       String           @id @default(cuid())
-
-  albumId  String
-  artistId String
-
-  role     ArtistCreditRole @default(PRIMARY)
-
-  album    Album  @relation(fields: [albumId], references: [id], onDelete: Cascade)
-  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
-
-  @@unique([albumId, artistId])
-  @@index([artistId])
-}
 
 // ==========================================
 // GENRES

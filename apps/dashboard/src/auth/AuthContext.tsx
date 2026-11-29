@@ -1,4 +1,3 @@
-
 import {
   createContext,
   useCallback,
@@ -10,7 +9,7 @@ import {
 
 import { apiRequest } from "../lib/api";
 
-interface Admin {
+export interface Admin {
   id: string;
   name: string;
   email: string;
@@ -32,6 +31,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  updateAdmin: (admin: Admin) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -44,6 +44,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     sessionStorage.removeItem(TOKEN_KEY);
     setAdmin(null);
+  }, []);
+
+  const updateAdmin = useCallback((updatedAdmin: Admin) => {
+    setAdmin(updatedAdmin);
   }, []);
 
   useEffect(() => {
@@ -100,7 +104,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ admin, loading, login, logout }}>
+    <AuthContext.Provider
+      value={{ admin, loading, login, logout, updateAdmin }}
+    >
       {children}
     </AuthContext.Provider>
   );

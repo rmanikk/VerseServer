@@ -1,0 +1,896 @@
+.songs-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.songs-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.songs-summary article {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  background: var(--panel, #101c24);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.07));
+  border-radius: 13px;
+}
+
+.songs-summary article span {
+  color: var(--muted, #91a0aa);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.songs-summary article strong {
+  color: var(--text, #f2f7f8);
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.7px;
+}
+
+.songs-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.songs-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(440px, 100%);
+  min-height: 42px;
+  padding: 0 10px 0 13px;
+  color: var(--muted, #91a0aa);
+  background: var(--panel, #101c24);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 9px;
+}
+
+.songs-search input {
+  flex: 1;
+  min-width: 0;
+  color: var(--text, #f2f7f8);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 13px;
+}
+
+.songs-search input::placeholder {
+  color: var(--muted, #91a0aa);
+}
+
+.songs-search button {
+  padding: 6px 10px;
+  color: #49d5c5;
+  background: rgba(53, 201, 188, 0.1);
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.songs-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.songs-toolbar-actions select,
+.songs-field input,
+.songs-field select,
+.songs-field textarea {
+  width: 100%;
+  min-width: 0;
+  color: var(--text, #f2f7f8);
+  background: var(--panel, #101c24);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 8px;
+  outline: none;
+  font: inherit;
+}
+
+.songs-toolbar-actions select {
+  width: auto;
+  min-width: 145px;
+  height: 42px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.songs-toolbar-actions select option,
+.songs-field select option {
+  color: #f2f7f8;
+  background: #101c24;
+}
+
+.songs-refresh,
+.songs-add-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.songs-refresh {
+  width: 42px;
+  color: var(--muted, #91a0aa);
+  background: var(--panel, #101c24);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+}
+
+.songs-refresh:hover {
+  color: #49d5c5;
+  border-color: rgba(73, 213, 197, 0.35);
+}
+
+.songs-add-button {
+  padding: 0 15px;
+  color: #061b1b;
+  background: #49d5c5;
+  border: 1px solid #49d5c5;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.songs-add-button:hover {
+  background: #65e2d4;
+}
+
+.songs-add-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.songs-alert {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 14px;
+  border: 1px solid;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.songs-alert span {
+  flex: 1;
+}
+
+.songs-alert button {
+  display: inline-flex;
+  padding: 3px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.songs-alert.error {
+  color: #ff9a9a;
+  background: rgba(220, 75, 75, 0.09);
+  border-color: rgba(220, 75, 75, 0.22);
+}
+
+.songs-alert.success {
+  color: #6cdbc5;
+  background: rgba(53, 201, 188, 0.08);
+  border-color: rgba(53, 201, 188, 0.2);
+}
+
+.songs-table-wrap {
+  overflow: auto;
+  min-height: 260px;
+  background: var(--panel, #101c24);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 13px;
+}
+
+.songs-table {
+  width: 100%;
+  min-width: 950px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.songs-table th {
+  padding: 14px 15px;
+  color: var(--muted, #91a0aa);
+  background: rgba(255, 255, 255, 0.018);
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.songs-table td {
+  padding: 13px 15px;
+  color: var(--muted, #a0adb5);
+  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.055));
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.songs-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.songs-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.song-title-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 185px;
+}
+
+.song-cover-placeholder {
+  display: grid;
+  flex: 0 0 37px;
+  width: 37px;
+  height: 37px;
+  place-items: center;
+  color: #55d6c8;
+  background: rgba(53, 201, 188, 0.1);
+  border: 1px solid rgba(53, 201, 188, 0.12);
+  border-radius: 8px;
+}
+
+.song-title-cell > div:last-of-type {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.song-title-cell strong {
+  overflow: hidden;
+  max-width: 210px;
+  color: var(--text, #f2f7f8);
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+
+.song-title-cell span:not(.song-explicit) {
+  color: var(--muted, #91a0aa);
+  font-size: 10px;
+}
+
+.song-explicit {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  color: #c7cbd0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.song-artist-cell {
+  overflow: hidden;
+  max-width: 190px;
+  text-overflow: ellipsis;
+}
+
+.song-audio-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #62d6b5;
+  font-size: 11px;
+}
+
+.song-audio-missing {
+  color: #e6a65c;
+  font-size: 11px;
+}
+
+.song-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.song-status.approved {
+  color: #66d8b8;
+  background: rgba(67, 193, 148, 0.11);
+}
+
+.song-status.draft {
+  color: #e9bc76;
+  background: rgba(218, 161, 77, 0.12);
+}
+
+.song-status.pending_review {
+  color: #8ec8f2;
+  background: rgba(91, 165, 220, 0.12);
+}
+
+.song-status.rejected {
+  color: #f28d8d;
+  background: rgba(220, 75, 75, 0.11);
+}
+
+.song-status.archived {
+  color: #a5adb4;
+  background: rgba(160, 170, 180, 0.1);
+}
+
+.song-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.song-row-actions button {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  color: var(--muted, #91a0aa);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.song-row-actions button:hover {
+  color: #55d6c8;
+  background: rgba(53, 201, 188, 0.08);
+  border-color: rgba(53, 201, 188, 0.15);
+}
+
+.song-row-actions button:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
+.songs-state {
+  display: flex;
+  min-height: 260px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted, #91a0aa);
+  font-size: 12px;
+}
+
+.songs-state strong {
+  color: var(--text, #f2f7f8);
+  font-size: 14px;
+}
+
+.songs-empty-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  color: #55d6c8;
+  background: rgba(53, 201, 188, 0.1);
+  border-radius: 13px;
+}
+
+.songs-spinner {
+  animation: songs-spin 1s linear infinite;
+}
+
+@keyframes songs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.songs-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted, #91a0aa);
+  font-size: 11px;
+}
+
+.songs-table-footer span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #62cbbb;
+}
+
+.songs-modal-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background: rgba(2, 9, 13, 0.78);
+  backdrop-filter: blur(7px);
+}
+
+.songs-modal {
+  display: flex;
+  width: min(760px, 100%);
+  max-height: min(90vh, 900px);
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text, #f2f7f8);
+  background: #0d1921;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 15px;
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.5);
+}
+
+.songs-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.songs-modal-eyebrow {
+  color: #55d6c8;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+}
+
+.songs-modal-header h3 {
+  margin: 7px 0 5px;
+  color: #f2f7f8;
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
+
+.songs-modal-header p {
+  margin: 0;
+  color: #91a0aa;
+  font-size: 12px;
+}
+
+.songs-modal-close {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  color: #a5b0b7;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.songs-modal-close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.songs-form {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.songs-form-alert {
+  margin: 14px 24px 0;
+}
+
+.songs-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px 14px;
+  overflow: auto;
+  padding: 20px 24px;
+}
+
+.songs-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.songs-field > span {
+  color: #c2cdd2;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.songs-field-full {
+  grid-column: 1 / -1;
+}
+
+.songs-field input,
+.songs-field select {
+  height: 40px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.songs-field textarea {
+  min-height: 76px;
+  padding: 10px 11px;
+  resize: vertical;
+  font-size: 12px;
+}
+
+.songs-field input:focus,
+.songs-field select:focus,
+.songs-field textarea:focus {
+  border-color: rgba(73, 213, 197, 0.55);
+}
+
+.songs-option-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  max-height: 145px;
+  overflow: auto;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+}
+
+.songs-check-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: #b8c4ca;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.songs-check-option input,
+.songs-explicit-option input {
+  accent-color: #49d5c5;
+}
+
+.songs-check-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.songs-option-grid small {
+  grid-column: 1 / -1;
+  color: #91a0aa;
+  font-size: 11px;
+}
+
+.songs-explicit-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #c2cdd2;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.songs-file-drop {
+  position: relative;
+  display: flex;
+  min-height: 112px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  overflow: hidden;
+  color: #55d6c8;
+  background: rgba(53, 201, 188, 0.045);
+  border: 1px dashed rgba(73, 213, 197, 0.35);
+  border-radius: 10px;
+}
+
+.songs-file-drop strong {
+  max-width: 90%;
+  overflow: hidden;
+  color: #e1e9ec;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.songs-file-drop small {
+  color: #91a0aa;
+  font-size: 10px;
+}
+
+.songs-file-drop input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.songs-form-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 15px 24px;
+  background: rgba(255, 255, 255, 0.018);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.songs-cancel-button,
+.songs-submit-button {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 15px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.songs-cancel-button {
+  color: #bdc7cc;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+}
+
+.songs-submit-button {
+  color: #061b1b;
+  background: #49d5c5;
+  border: 1px solid #49d5c5;
+}
+
+.songs-cancel-button:disabled,
+.songs-submit-button:disabled,
+.songs-modal-close:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+  .songs-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .songs-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .songs-search {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .songs-toolbar-actions {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 560px) {
+  .songs-summary {
+    gap: 9px;
+  }
+
+  .songs-summary article {
+    padding: 14px;
+  }
+
+  .songs-summary article strong {
+    font-size: 21px;
+  }
+
+  .songs-toolbar-actions {
+    flex-wrap: wrap;
+  }
+
+  .songs-toolbar-actions select {
+    flex: 1;
+  }
+
+  .songs-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .songs-modal {
+    width: 100%;
+    max-height: 94vh;
+    border-radius: 15px 15px 0 0;
+  }
+
+  .songs-form-grid {
+    grid-template-columns: 1fr;
+    padding: 17px;
+  }
+
+  .songs-field-full {
+    grid-column: auto;
+  }
+
+  .songs-option-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .songs-modal-header {
+    padding: 18px 17px 15px;
+  }
+
+  .songs-form-footer {
+    padding: 13px 17px;
+  }
+
+  .songs-table-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+/* Searchable multi-select metadata fields */
+
+.songs-multi-select {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.songs-multi-select-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 39px;
+  padding: 0 11px;
+  color: #91a0aa;
+  background: var(--panel, #101c24);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: 8px;
+}
+
+.songs-multi-select-search:focus-within {
+  border-color: rgba(73, 213, 197, 0.55);
+}
+
+.songs-multi-select-search input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 37px;
+  padding: 0;
+  color: var(--text, #f2f7f8);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 12px;
+}
+
+.songs-multi-select-search input::placeholder {
+  color: #71828c;
+}
+
+.songs-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.songs-selected-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 6px 9px;
+  color: #69ddce;
+  background: rgba(53, 201, 188, 0.1);
+  border: 1px solid rgba(73, 213, 197, 0.2);
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.songs-selected-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.songs-selected-chip button {
+  display: grid;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.songs-selected-chip button:hover {
+  color: #fff;
+}
+
+.songs-multi-select-options {
+  display: flex;
+  max-height: 155px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  padding: 5px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+}
+
+.songs-multi-select-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  color: #b8c4ca;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.songs-multi-select-option:hover {
+  color: #eaf5f5;
+  background: rgba(53, 201, 188, 0.07);
+}
+
+.songs-multi-select-option input {
+  width: 14px;
+  height: 14px;
+  accent-color: #49d5c5;
+}
+
+.songs-multi-select-empty {
+  padding: 11px;
+  color: #91a0aa;
+  font-size: 11px;
+}
+
+/* Permanent delete action */
+
+.song-row-actions button.song-delete-action {
+  color: #f28d8d;
+}
+
+.song-row-actions button.song-delete-action:hover {
+  color: #ffaaaa;
+  background: rgba(220, 75, 75, 0.1);
+  border-color: rgba(220, 75, 75, 0.22);
+}
+
+.song-row-actions button.song-delete-action:disabled {
+  opacity: 0.4;
+  cursor: wait;
+}

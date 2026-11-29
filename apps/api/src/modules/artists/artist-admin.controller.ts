@@ -14,6 +14,7 @@ import {
   createAdminArtist,
   updateAdminArtist,
   updateAdminArtistStatus,
+  deleteAdminArtist,
   createAdminArtistPhotoUpload,
   confirmAdminArtistPhotoUpload,
   getAdminArtistPhotoPreview,
@@ -132,6 +133,25 @@ export async function updateArtistStatusAdmin(
       success: true,
       message: "Artist status updated successfully.",
       data: artist,
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
+}
+
+
+export async function deleteArtistAdmin(req: Request, res: Response) {
+  try {
+    const result = await deleteAdminArtist(req.params.artistId as string);
+
+    const message = result.storageCleanupFailed > 0
+      ? `Artist "${result.name}" was deleted, but ${result.storageCleanupFailed} image file(s) could not be removed from storage.`
+      : `Artist "${result.name}" was permanently deleted.`;
+
+    return res.status(200).json({
+      success: true,
+      message,
+      data: result,
     });
   } catch (error) {
     return sendError(res, error);

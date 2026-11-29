@@ -13,6 +13,7 @@ import {
   createArtistAdmin,
   updateArtistAdmin,
   updateArtistStatusAdmin,
+  deleteArtistAdmin,
   createArtistPhotoUploadAdmin,
   confirmArtistPhotoUploadAdmin,
   getArtistPhotoPreviewAdmin,
@@ -49,6 +50,7 @@ router.patch(
   requireAdmin,
   updateArtistStatusAdmin,
 );
+router.delete("/admin/:artistId", requireAdmin, deleteArtistAdmin);
 
 // Existing public routes remain unchanged.
 router.get("/", listArtists);

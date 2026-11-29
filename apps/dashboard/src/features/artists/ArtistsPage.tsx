@@ -69,7 +69,10 @@ export default function ArtistsPage() {
   const [artists, setArtists] = useState<Artist[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [toast, setToast] = useState<{
+    message: string;
+    type: "success" | "error";
+  } | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ArtistFilter>("ALL");
 
@@ -80,6 +83,20 @@ export default function ArtistsPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [photoPreview, setPhotoPreview] = useState("");
+
+  useEffect(() => {
+    if (!toast) return;
+
+    const timer = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!toast) return;
+
+    const timer = window.setTimeout(() => setToast(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   const loadArtists = useCallback(async () => {
     setLoading(true);
@@ -122,7 +139,6 @@ export default function ArtistsPage() {
     setPhoto(null);
     setPhotoPreview("");
     setError("");
-    setNotice("");
     setEditorOpen(true);
   }
 
@@ -133,7 +149,6 @@ export default function ArtistsPage() {
     setPhoto(null);
     setPhotoPreview("");
     setError("");
-    setNotice("");
     setEditorOpen(true);
 
     if (artist.avatarImageKey) {
@@ -217,7 +232,6 @@ export default function ArtistsPage() {
 
     setSaving(true);
     setError("");
-    setNotice("");
 
     let artistId = editingArtist?.id;
 
@@ -250,17 +264,18 @@ export default function ArtistsPage() {
       }
 
       setEditorOpen(false);
-      setNotice(
-        editingArtist
+      setToast({
+        type: "success",
+        message: editingArtist
           ? "Artist updated successfully."
           : "Artist created successfully.",
-      );
+      });
 
       await loadArtists();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to save artist.",
-      );
+      const message = err instanceof Error ? err.message : "Unable to save artist.";
+      setError(message);
+      setToast({ type: "error", message });
     } finally {
       setSaving(false);
     }
@@ -283,7 +298,6 @@ export default function ArtistsPage() {
     }
 
     setError("");
-    setNotice("");
 
     try {
       await apiRequest<Artist>(
@@ -294,12 +308,15 @@ export default function ArtistsPage() {
         },
       );
 
-      setNotice(`Artist ${action}d successfully.`);
+      setToast({
+        type: "success",
+        message: `Artist ${action}d successfully.`,
+      });
       await loadArtists();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to update artist status.",
-      );
+      const message =
+        err instanceof Error ? err.message : "Unable to update artist status.";
+      setToast({ type: "error", message });
     }
   }
 
@@ -321,21 +338,25 @@ export default function ArtistsPage() {
         </button>
       </div>
 
-      {notice && (
-        <div className="artist-notice">
-          <Check size={17} />
-          <span>{notice}</span>
-          <button onClick={() => setNotice("")} aria-label="Dismiss notice">
+
+      {error && !editorOpen && (
+        <div className="artist-error">
+          <AlertCircle size={17} />
+          <span>{error}</span>
+          <button onClick={() => setError("")} aria-label="Dismiss error">
             <X size={16} />
           </button>
         </div>
       )}
 
-      {error && (
-        <div className="artist-error">
-          <AlertCircle size={17} />
-          <span>{error}</span>
-          <button onClick={() => setError("")} aria-label="Dismiss error">
+      {toast && (
+        <div className={`artist-toast artist-toast-${toast.type}`} role="status">
+          {toast.type === "success" ? <Check size={18} /> : <AlertCircle size={18} />}
+          <span>{toast.message}</span>
+          <button
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+          >
             <X size={16} />
           </button>
         </div>

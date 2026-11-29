@@ -1,5 +1,3 @@
-
-
 import { Router } from "express";
 
 import {
@@ -11,8 +9,56 @@ import {
   getSongPlaybackController,
 } from "./song-playback.controller.js";
 
+import { requireAdmin } from "../../middleware/admin-auth.middleware.js";
+
+import {
+  listAdminSongsController,
+  getAdminSongMetadataOptionsController,
+  createAdminSongController,
+  createAdminSongAudioUploadController,
+  confirmAdminSongAudioUploadController,
+  updateAdminSongController,
+  archiveAdminSongController,
+  restoreAdminSongController,
+} from "./song-admin.controller.js";
+
 const router = Router();
 
+// Admin song management routes.
+router.get("/admin", requireAdmin, listAdminSongsController);
+router.get(
+  "/admin/metadata-options",
+  requireAdmin,
+  getAdminSongMetadataOptionsController,
+);
+router.post("/admin", requireAdmin, createAdminSongController);
+router.post(
+  "/admin/audio-upload-urls",
+  requireAdmin,
+  createAdminSongAudioUploadController,
+);
+router.post(
+  "/admin/audio-assets/:audioAssetId/confirm",
+  requireAdmin,
+  confirmAdminSongAudioUploadController,
+);
+router.patch(
+  "/admin/:songId",
+  requireAdmin,
+  updateAdminSongController,
+);
+router.patch(
+  "/admin/:songId/archive",
+  requireAdmin,
+  archiveAdminSongController,
+);
+router.patch(
+  "/admin/:songId/restore",
+  requireAdmin,
+  restoreAdminSongController,
+);
+
+// Public catalogue routes.
 router.get("/", listSongsController);
 
 // Keep playback before the generic slug route.

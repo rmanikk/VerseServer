@@ -26,6 +26,7 @@ import LoginPage from "./auth/LoginPage";
 import SongSubmissionsPage from "./features/song-submissions/SongSubmissionsPage";
 import ArtistApplicationsPage from "./features/artist-applications/ArtistApplicationsPage";
 import ArtistsPage from "./features/artists/ArtistsPage";
+import SongsPage from "./features/songs/SongsPage";
 import "./App.css";
 
 const navigation = [
@@ -303,7 +304,7 @@ function App() {
               </p>
             </div>
 
-            {activePage !== "Song Submissions" && (
+            {activePage !== "Song Submissions" && activePage !== "Songs" && (
   <div className="heading-actions">
     <span className="demo-badge">
       <span /> DEMO DATA
@@ -496,6 +497,8 @@ function App() {
             <ArtistApplicationsPage />
           ) : activePage === "Artists" ? (
             <ArtistsPage />
+          ) : activePage === "Songs" ? (
+            <SongsPage />
           ) : (
             <section className="panel placeholder-panel">
               <div className="placeholder-icon">

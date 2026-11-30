@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -12,6 +11,34 @@ datasource db {
 // ==========================================
 // ENUMS
 // ==========================================
+
+enum FlowCategory {
+  GLOBAL
+  NEPALI
+  HINDI
+  ADMIN_CHOICE
+}
+
+enum FlowRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum FlowProductionStatus {
+  QUEUED
+  IN_PRODUCTION
+  READY_FOR_REVIEW
+  PUBLISHED
+  FAILED
+}
+
+enum FlowStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
 
 enum ArtistStatus {
   ACTIVE
@@ -47,7 +74,6 @@ enum SubmissionStatus {
   WITHDRAWN
 }
 
-
 enum ArtistCreditRole {
   PRIMARY
   FEATURED
@@ -75,29 +101,29 @@ enum SongRequestStatus {
 // ==========================================
 
 model Artist {
-  id             String       @id @default(cuid())
-  name           String
-  slug           String       @unique
-  bio            String?      @db.Text
+  id   String  @id @default(cuid())
+  name String
+  slug String  @unique
+  bio  String? @db.Text
 
-  status         ArtistStatus @default(ACTIVE)
+  status ArtistStatus @default(ACTIVE)
 
   // External VerseHana user ID
-  ownerUserId    String?
+  ownerUserId String?
 
   avatarImageKey String?
   coverImageKey  String?
 
-  songs          SongArtist[]
+  songs SongArtist[]
 
-  genres         Genre[] @relation("ArtistGenres")
-  moods          Mood[]  @relation("ArtistMoods")
+  genres Genre[] @relation("ArtistGenres")
+  moods  Mood[]  @relation("ArtistMoods")
 
-  applications   ArtistApplication[] @relation("ApprovedArtistApplications")
-  submissions    SongSubmission[]
+  applications ArtistApplication[] @relation("ApprovedArtistApplications")
+  submissions  SongSubmission[]
 
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([status])
   @@index([ownerUserId])
@@ -108,28 +134,28 @@ model Artist {
 // ==========================================
 
 model ArtistApplication {
-  id                String                  @id @default(cuid())
+  id String @id @default(cuid())
 
-  applicantUserId   String
-    proposedName      String
-  bio               String?                 @db.Text
-  photoImageKey       String?
-  photoUploadKey      String?
-  photoContentType    String?
-  photoFileSizeBytes  BigInt?
+  applicantUserId    String
+  proposedName       String
+  bio                String? @db.Text
+  photoImageKey      String?
+  photoUploadKey     String?
+  photoContentType   String?
+  photoFileSizeBytes BigInt?
 
-  status            ArtistApplicationStatus @default(PENDING)
+  status ArtistApplicationStatus @default(PENDING)
 
-  reviewNotes       String?                 @db.Text
+  reviewNotes       String?   @db.Text
   reviewedByAdminId String?
-  reviewedByAdmin   Admin? @relation("ArtistApplicationReviewer", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
+  reviewedByAdmin   Admin?    @relation("ArtistApplicationReviewer", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
   reviewedAt        DateTime?
 
-  approvedArtistId  String?
-  approvedArtist    Artist? @relation("ApprovedArtistApplications", fields: [approvedArtistId], references: [id], onDelete: SetNull)
+  approvedArtistId String?
+  approvedArtist   Artist? @relation("ApprovedArtistApplications", fields: [approvedArtistId], references: [id], onDelete: SetNull)
 
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([applicantUserId, status])
   @@index([status, createdAt])
@@ -138,35 +164,34 @@ model ArtistApplication {
 // ==========================================
 // ==========================================
 
-
 // ==========================================
 // SONGS
 // ==========================================
 
 model Song {
-  id              String     @id @default(cuid())
+  id String @id @default(cuid())
 
-  title           String
-  slug            String     @unique
-  description     String?    @db.Text
+  title       String
+  slug        String  @unique
+  description String? @db.Text
 
   durationSeconds Int?
   releaseDate     DateTime?
   language        String?
-  isExplicit      Boolean    @default(false)
+  isExplicit      Boolean   @default(false)
 
-  status          SongStatus @default(DRAFT)
-  source          SongSource @default(ADMIN_UPLOAD)
+  status SongStatus @default(DRAFT)
+  source SongSource @default(ADMIN_UPLOAD)
 
-  coverImageKey   String?
+  coverImageKey String?
 
+  artists SongArtist[]
+  genres  Genre[]      @relation("SongGenres")
+  moods   Mood[]       @relation("SongMoods")
 
-  artists         SongArtist[]
-  genres          Genre[]    @relation("SongGenres")
-  moods           Mood[]     @relation("SongMoods")
-
-  audioAssets     AudioAsset[]
-  submissions     SongSubmission[]
+  audioAssets AudioAsset[]
+  submissions SongSubmission[]
+  flows       Flow[]
 
   // Song requests fulfilled by this song
   fulfilledRequests SongRequest[] @relation("FulfilledSongRequests")
@@ -174,10 +199,10 @@ model Song {
   createdByUserId String?
   updatedByUserId String?
 
-  publishedAt     DateTime?
+  publishedAt DateTime?
 
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([status, createdAt])
   @@index([releaseDate])
@@ -188,7 +213,7 @@ model Song {
 // ==========================================
 
 model SongArtist {
-  id       String           @id @default(cuid())
+  id String @id @default(cuid())
 
   songId   String
   artistId String
@@ -196,8 +221,8 @@ model SongArtist {
   role     ArtistCreditRole @default(PRIMARY)
   position Int              @default(0)
 
-  song     Song   @relation(fields: [songId], references: [id], onDelete: Cascade)
-  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  song   Song   @relation(fields: [songId], references: [id], onDelete: Cascade)
+  artist Artist @relation(fields: [artistId], references: [id], onDelete: Cascade)
 
   @@unique([songId, artistId])
   @@index([artistId])
@@ -206,22 +231,21 @@ model SongArtist {
 // ==========================================
 // ==========================================
 
-
 // ==========================================
 // GENRES
 // ==========================================
 
 model Genre {
-  id          String  @id @default(cuid())
+  id String @id @default(cuid())
 
   name        String
   slug        String  @unique
   description String? @db.Text
 
-  songs       Song[]   @relation("SongGenres")
-  artists     Artist[] @relation("ArtistGenres")
+  songs   Song[]   @relation("SongGenres")
+  artists Artist[] @relation("ArtistGenres")
 
-  createdAt   DateTime @default(now())
+  createdAt DateTime @default(now())
 }
 
 // ==========================================
@@ -229,16 +253,16 @@ model Genre {
 // ==========================================
 
 model Mood {
-  id          String  @id @default(cuid())
+  id String @id @default(cuid())
 
   name        String
   slug        String  @unique
   description String? @db.Text
 
-  songs       Song[]   @relation("SongMoods")
-  artists     Artist[] @relation("ArtistMoods")
+  songs   Song[]   @relation("SongMoods")
+  artists Artist[] @relation("ArtistMoods")
 
-  createdAt   DateTime @default(now())
+  createdAt DateTime @default(now())
 }
 
 // ==========================================
@@ -246,32 +270,32 @@ model Mood {
 // ==========================================
 
 model AudioAsset {
-  id               String           @id @default(cuid())
+  id String @id @default(cuid())
 
-  songId           String
-  song             Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+  songId String
+  song   Song   @relation(fields: [songId], references: [id], onDelete: Cascade)
 
-  storageProvider  String           @default("b2")
-  bucketName       String
-  objectKey        String           @unique
+  storageProvider String @default("b2")
+  bucketName      String
+  objectKey       String @unique
 
   originalFilename String
   contentType      String
   fileSizeBytes    BigInt
 
-  codec            String?
-  bitrateKbps      Int?
-  sampleRateHz     Int?
-  channels         Int?
-  durationSeconds  Int?
+  codec           String?
+  bitrateKbps     Int?
+  sampleRateHz    Int?
+  channels        Int?
+  durationSeconds Int?
 
-  versionLabel     String?
-  isDefault        Boolean          @default(false)
+  versionLabel String?
+  isDefault    Boolean @default(false)
 
-  status           AudioAssetStatus @default(UPLOADING)
+  status AudioAssetStatus @default(UPLOADING)
 
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([songId, status])
 }
@@ -281,30 +305,30 @@ model AudioAsset {
 // ==========================================
 
 model SongSubmission {
-  id                String           @id @default(cuid())
+  id String @id @default(cuid())
 
-  songId            String
-  song              Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+  songId String
+  song   Song   @relation(fields: [songId], references: [id], onDelete: Cascade)
 
-  artistId          String
-  artist            Artist @relation(fields: [artistId], references: [id], onDelete: Restrict)
+  artistId String
+  artist   Artist @relation(fields: [artistId], references: [id], onDelete: Restrict)
 
   submittedByUserId String
 
   // Artist confirms distribution rights.
-  rightsConfirmed   Boolean          @default(false)
-  rightsConfirmedAt DateTime?
+  rightsConfirmed          Boolean   @default(false)
+  rightsConfirmedAt        DateTime?
   rightsDeclarationVersion String?
 
-  status            SubmissionStatus @default(PENDING)
+  status SubmissionStatus @default(PENDING)
 
-  reviewNotes       String?          @db.Text
+  reviewNotes       String?   @db.Text
   reviewedByAdminId String?
-  reviewedByAdmin   Admin? @relation("SongSubmissionReviewer", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
+  reviewedByAdmin   Admin?    @relation("SongSubmissionReviewer", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
   reviewedAt        DateTime?
 
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([status, createdAt])
   @@index([submittedByUserId])
@@ -316,37 +340,37 @@ model SongSubmission {
 // ==========================================
 
 model SongRequest {
-  id               String            @id @default(cuid())
+  id String @id @default(cuid())
 
   // External VerseHana user ID
-  requesterUserId  String
+  requesterUserId String
 
-  requestedTitle   String
-  requestedArtist  String?
+  requestedTitle  String
+  requestedArtist String?
 
   // YouTube URL submitted by the user
-  youtubeUrl       String
+  youtubeUrl String
 
-  message          String?            @db.Text
+  message String? @db.Text
 
-  status           SongRequestStatus  @default(PENDING)
+  status SongRequestStatus @default(PENDING)
 
   // Private notes for VerseServer administrators
-adminNotes String? @db.Text
+  adminNotes String? @db.Text
 
-// Message that can be displayed to the requesting user
-responseMessage String? @db.Text
+  // Message that can be displayed to the requesting user
+  responseMessage String? @db.Text
 
   reviewedByAdminId String?
-  reviewedByAdmin   Admin? @relation("SongRequestReviewer", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
+  reviewedByAdmin   Admin?  @relation("SongRequestReviewer", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
 
   // Optional link to the song that fulfilled this request
-  fulfilledSongId  String?
-  fulfilledSong    Song? @relation("FulfilledSongRequests", fields: [fulfilledSongId], references: [id], onDelete: SetNull)
+  fulfilledSongId String?
+  fulfilledSong   Song?   @relation("FulfilledSongRequests", fields: [fulfilledSongId], references: [id], onDelete: SetNull)
 
-  reviewedAt       DateTime?
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
+  reviewedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   @@index([requesterUserId, createdAt])
   @@index([status, createdAt])
@@ -359,18 +383,18 @@ responseMessage String? @db.Text
 // ==========================================
 
 model ActivityLog {
-  id          String   @id @default(cuid())
+  id String @id @default(cuid())
 
   actorUserId String
   actorRole   String
 
-  action      String
-  entityType  String
-  entityId    String?
+  action     String
+  entityType String
+  entityId   String?
 
-  metadata    Json?
+  metadata Json?
 
-  createdAt   DateTime @default(now())
+  createdAt DateTime @default(now())
 
   @@index([actorUserId, createdAt])
   @@index([entityType, entityId])
@@ -381,19 +405,104 @@ model ActivityLog {
 // ==========================================
 
 model Admin {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   name         String
-  email        String   @unique
+  email        String    @unique
   passwordHash String
-  isActive     Boolean  @default(true)
+  isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
 
   reviewedArtistApplications ArtistApplication[] @relation("ArtistApplicationReviewer")
   reviewedSongSubmissions    SongSubmission[]    @relation("SongSubmissionReviewer")
   reviewedSongRequests       SongRequest[]       @relation("SongRequestReviewer")
+  reviewedFlowRequests       FlowRequest[]       @relation("FlowRequestReviewer")
+  createdFlows               Flow[]              @relation("FlowCreator")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([isActive])
+}
+
+// ==========================================
+// VERSEFLOW REQUESTS
+// ==========================================
+
+model FlowRequest {
+  id String @id @default(cuid())
+
+  requesterUserId String
+
+  requestedTitle  String
+  requestedArtist String?
+  youtubeUrl      String
+
+  startSeconds Int?
+  endSeconds   Int?
+
+  category FlowCategory
+  message  String?      @db.Text
+
+  status           FlowRequestStatus     @default(PENDING)
+  productionStatus FlowProductionStatus?
+
+  adminNotes      String? @db.Text
+  responseMessage String? @db.Text
+
+  reviewedByAdminId String?
+  reviewedByAdmin   Admin?  @relation("FlowRequestReviewer", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
+
+  flow Flow?
+
+  reviewedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([requesterUserId, createdAt])
+  @@index([status, createdAt])
+  @@index([productionStatus, createdAt])
+  @@index([reviewedByAdminId])
+  @@index([category, createdAt])
+}
+
+// ==========================================
+// VERSEFLOW CONTENT
+// ==========================================
+
+model Flow {
+  id String @id @default(cuid())
+
+  title       String
+  description String? @db.Text
+
+  category FlowCategory
+  status   FlowStatus   @default(DRAFT)
+
+  songId String?
+  song   Song?   @relation(fields: [songId], references: [id], onDelete: SetNull)
+
+  flowRequestId String?      @unique
+  flowRequest   FlowRequest? @relation(fields: [flowRequestId], references: [id], onDelete: SetNull)
+
+  startSeconds Int?
+  endSeconds   Int?
+
+  videoObjectKey       String?
+  videoContentType     String?
+  videoFileSizeBytes   BigInt?
+  videoDurationSeconds Int?
+
+  createdByAdminId String?
+  createdByAdmin   Admin?  @relation("FlowCreator", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+
+  publishedAt DateTime?
+  archivedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category, status, createdAt])
+  @@index([songId])
+  @@index([createdByAdminId])
+  @@index([publishedAt])
 }

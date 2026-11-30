@@ -1,0 +1,34 @@
+import { Router } from "express";
+
+import { requireAdmin } from "../../middleware/admin-auth.middleware.js";
+import { requireVerseHanaService } from "../../middleware/versehana-auth.middleware.js";
+
+import {
+  submitFlowRequest,
+  listMyFlowRequests,
+  listFlowRequests,
+  showFlowRequest,
+  reviewFlowRequestByAdmin,
+} from "./flow-request.controller.js";
+
+import {
+  listProductionQueue,
+  changeProductionStatus,
+} from "./production-queue.controller.js";
+
+const router = Router();
+
+// VerseHana service routes
+router.post("/", requireVerseHanaService, submitFlowRequest);
+router.get("/my-requests", requireVerseHanaService, listMyFlowRequests);
+
+// Admin production queue routes
+router.get("/production-queue", requireAdmin, listProductionQueue);
+router.patch("/:id/production-status", requireAdmin, changeProductionStatus);
+
+// Admin request review routes
+router.get("/", requireAdmin, listFlowRequests);
+router.get("/:id", requireAdmin, showFlowRequest);
+router.patch("/:id/review", requireAdmin, reviewFlowRequestByAdmin);
+
+export default router;

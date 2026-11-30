@@ -1,0 +1,145 @@
+.flow-queue-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.flow-queue-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.flow-queue-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.flow-queue-summary {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.flow-queue-summary > div {
+  display: flex;
+  min-width: 155px;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  padding: 17px 20px;
+  border: 1px solid #202d3a;
+  border-radius: 12px;
+  background: #101823;
+}
+
+.flow-queue-summary strong {
+  color: #edf4fa;
+  font-size: 22px;
+}
+
+.flow-queue-table {
+  min-width: 850px;
+}
+
+.flow-queue-table td {
+  vertical-align: middle;
+}
+
+.flow-queue-actions {
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px solid #263442;
+}
+
+.flow-queue-actions h4 {
+  margin: 0 0 9px;
+  color: #e5edf4;
+  font-size: 14px;
+}
+
+.flow-queue-actions > p {
+  margin: 0 0 16px;
+  color: #8291a2;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.flow-queue-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.flow-queue-action-buttons button {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.flow-queue-action-buttons button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.flow-queue-next-button {
+  border: 1px solid #35c9bc;
+  color: #07191b;
+  background: #35c9bc;
+}
+
+.flow-queue-fail-button {
+  border: 1px solid #713e46;
+  color: #f28b91;
+  background: #301c21;
+}
+
+.flow-queue-updating {
+  display: block;
+  margin-top: 12px;
+  color: #8291a2;
+  font-size: 11px;
+}
+
+.flow-queue-spin {
+  animation: flow-queue-spin 1s linear infinite;
+}
+
+@keyframes flow-queue-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 650px) {
+  .flow-queue-toolbar {
+    align-items: flex-start;
+  }
+
+  .flow-queue-filters {
+    width: 100%;
+  }
+
+  .flow-queue-summary > div {
+    min-width: 130px;
+  }
+
+  .flow-queue-action-buttons {
+    flex-direction: column;
+  }
+
+  .flow-queue-action-buttons button {
+    width: 100%;
+  }
+}

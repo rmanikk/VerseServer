@@ -1,10 +1,12 @@
 import { useState } from "react";
 import {
   Activity,
+  ClipboardList,
   ChevronDown,
   Disc3,
   FileAudio,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Menu,
   Music2,
@@ -16,6 +18,8 @@ import {
 import { useAuth } from "./auth/AuthContext";
 import LoginPage from "./auth/LoginPage";
 import SongSubmissionsPage from "./features/song-submissions/SongSubmissionsPage";
+import FlowRequestsPage from "./features/flow-requests/FlowRequestsPage";
+import ProductionQueuePage from "./features/production-queue/ProductionQueuePage";
 import ArtistApplicationsPage from "./features/artist-applications/ArtistApplicationsPage";
 import ArtistsPage from "./features/artists/ArtistsPage";
 import SongsPage from "./features/songs/SongsPage";
@@ -27,6 +31,8 @@ import "./App.css";
 const navigation = [
   { label: "Overview", icon: LayoutDashboard },
   { label: "Song Submissions", icon: FileAudio },
+  { label: "Flow Requests", icon: ClipboardList },
+  { label: "Production Queue", icon: ListChecks },
   { label: "Artist Applications", icon: Users },
   { label: "Artists", icon: Music2 },
   { label: "Songs", icon: Disc3 },
@@ -55,6 +61,8 @@ function App() {
   const pageDescriptions: Record<string, string> = {
     Overview: "Here's what's happening across VerseServer.",
     "Song Submissions": "Review and manage incoming music submissions.",
+    "Flow Requests": "Review user requests for new VerseFlow content.",
+    "Production Queue": "Manage approved requests moving through VerseFlow production.",
     "Artist Applications": "Review artist applications from VerseHana.",
     Artists: "Manage registered artists and their catalogue.",
     Songs: "Manage the published music catalogue.",
@@ -218,6 +226,10 @@ function App() {
             <OverviewPage />
           ) : activePage === "Song Submissions" ? (
             <SongSubmissionsPage />
+          ) : activePage === "Flow Requests" ? (
+            <FlowRequestsPage />
+          ) : activePage === "Production Queue" ? (
+            <ProductionQueuePage />
           ) : activePage === "Artist Applications" ? (
             <ArtistApplicationsPage />
           ) : activePage === "Artists" ? (

@@ -1,0 +1,120 @@
+import type { Response } from "express";
+import type { AdminRequest } from "../../middleware/admin-auth.middleware.js";
+
+import {
+  productionQueueSchema,
+  updateProductionStatusSchema,
+} from "./production-queue.schema.js";
+
+import {
+  getProductionQueue,
+  updateProductionStatus,
+} from "./production-queue.service.js";
+
+import { FlowProductionStatus } from "../../generated/prisma/client.js";
+
+export async function listProductionQueue(
+  req: AdminRequest,
+  res: Response,
+) {
+  const parsed = productionQueueSchema.safeParse(req.query);
+
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid production queue filters.",
+      errors: parsed.error.flatten().fieldErrors,
+    });
+  }
+
+  try {
+    const result = await getProductionQueue({
+      ...parsed.data,
+      productionStatus: parsed.data.productionStatus as
+        | FlowProductionStatus
+        | undefined,
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: result.requests,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    console.error("Failed to retrieve production queue:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve production queue.",
+    });
+  }
+}
+
+export async function changeProductionStatus(
+  req: AdminRequest,
+  res: Response,
+) {
+  const id = req.params.id;
+
+  if (typeof id !== "string" || !id.trim()) {
+    return res.status(400).json({
+      success: false,
+      message: "A valid request ID is required.",
+    });
+  }
+
+  const parsed = updateProductionStatusSchema.safeParse(req.body);
+
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid production status.",
+      errors: parsed.error.flatten().fieldErrors,
+    });
+  }
+
+  try {
+    const result = await updateProductionStatus(
+      id,
+      parsed.data.productionStatus as FlowProductionStatus,
+    );
+
+    if (result.kind === "NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "Flow request not found.",
+      });
+    }
+
+    if (result.kind === "INVALID_TRANSITION") {
+      return res.status(409).json({
+        success: false,
+        message: "This production status transition is not allowed.",
+        data: {
+          currentStatus: result.currentStatus,
+          requestedStatus: result.requestedStatus,
+        },
+      });
+    }
+
+    if (result.kind === "CONFLICT") {
+      return res.status(409).json({
+        success: false,
+        message: "The request was updated by another operation. Refresh and try again.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Production status updated successfully.",
+      data: result.request,
+    });
+  } catch (error) {
+    console.error("Failed to update production status:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update production status.",
+    });
+  }
+}

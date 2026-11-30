@@ -9,6 +9,7 @@ import {
   listFlowRequests,
   showFlowRequest,
   reviewFlowRequestByAdmin,
+  createFlowRequestByAdmin,
 } from "./flow-request.controller.js";
 
 import {
@@ -26,7 +27,8 @@ router.get("/my-requests", requireVerseHanaService, listMyFlowRequests);
 router.get("/production-queue", requireAdmin, listProductionQueue);
 router.patch("/:id/production-status", requireAdmin, changeProductionStatus);
 
-// Admin request review routes
+// Admin request creation and review routes
+router.post("/admin-create", requireAdmin, createFlowRequestByAdmin);
 router.get("/", requireAdmin, listFlowRequests);
 router.get("/:id", requireAdmin, showFlowRequest);
 router.patch("/:id/review", requireAdmin, reviewFlowRequestByAdmin);

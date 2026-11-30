@@ -171,3 +171,36 @@ export async function reviewFlowRequest(input: ReviewInput) {
 
   return getFlowRequestById(input.requestId);
 }
+
+/**
+ * Admin-created Flow requests bypass user request review,
+ * but remain QUEUED until separately authorized for production.
+ */
+export async function createAdminFlowRequest(input: {
+  adminId: string;
+  title: string;
+  artist?: string;
+  youtubeUrl: string;
+  startSeconds?: number;
+  endSeconds?: number;
+  category: "GLOBAL" | "NEPALI" | "HINDI";
+  message?: string;
+}) {
+  return prisma.flowRequest.create({
+    data: {
+      requesterUserId: null,
+      source: "ADMIN",
+      requestedTitle: input.title,
+      requestedArtist: input.artist || null,
+      youtubeUrl: input.youtubeUrl,
+      startSeconds: input.startSeconds ?? null,
+      endSeconds: input.endSeconds ?? null,
+      category: input.category as FlowCategory,
+      message: input.message || null,
+      status: FlowRequestStatus.APPROVED,
+      productionStatus: FlowProductionStatus.QUEUED,
+      reviewedByAdminId: input.adminId,
+      reviewedAt: new Date(),
+    },
+  });
+}

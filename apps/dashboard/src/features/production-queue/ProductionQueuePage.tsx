@@ -21,9 +21,12 @@ type ProductionStatus =
   | "READY_FOR_REVIEW"
   | "FAILED";
 
+type QueueStatus = "ALL" | "QUEUED" | "IN_PRODUCTION" | "FAILED";
+
 type FlowRequest = {
   id: string;
-  requesterUserId: string;
+  requesterUserId: string | null;
+  source?: "USER" | "ADMIN";
   requestedTitle: string;
   requestedArtist: string;
   youtubeUrl: string;
@@ -57,34 +60,24 @@ type Pagination = {
   totalPages: number;
 };
 
+type QueueCounts = {
+  QUEUED: number;
+  IN_PRODUCTION: number;
+  FAILED: number;
+};
+
 type QueueResponse = {
   data: FlowRequest[];
+  counts: QueueCounts;
   pagination: Pagination;
 };
 
-type FilterStatus = ProductionStatus | "ALL";
-
-const filters: FilterStatus[] = [
+const filters: QueueStatus[] = [
   "ALL",
   "QUEUED",
   "IN_PRODUCTION",
-  "READY_FOR_REVIEW",
   "FAILED",
 ];
-
-const transitions: Record<ProductionStatus, ProductionStatus[]> = {
-  QUEUED: ["IN_PRODUCTION"],
-  IN_PRODUCTION: ["READY_FOR_REVIEW", "FAILED"],
-  READY_FOR_REVIEW: ["IN_PRODUCTION", "FAILED"],
-  FAILED: ["QUEUED"],
-};
-
-const transitionLabels: Record<ProductionStatus, string> = {
-  QUEUED: "Move to In Production",
-  IN_PRODUCTION: "Mark Ready for Review",
-  READY_FOR_REVIEW: "Return to In Production",
-  FAILED: "Return to Queue",
-};
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString(undefined, {
@@ -119,7 +112,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function ProductionQueuePage() {
-  const [status, setStatus] = useState<FilterStatus>("ALL");
+  const [status, setStatus] = useState<QueueStatus>("ALL");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<QueueResponse | null>(null);
   const [selected, setSelected] = useState<FlowRequest | null>(null);
@@ -153,10 +146,16 @@ export default function ProductionQueuePage() {
       if (!signal?.aborted) {
         const paginated = response as typeof response & {
           pagination?: Pagination;
+          counts?: Partial<QueueCounts>;
         };
 
         setResult({
           data: response.data,
+          counts: {
+            QUEUED: paginated.counts?.QUEUED ?? 0,
+            IN_PRODUCTION: paginated.counts?.IN_PRODUCTION ?? 0,
+            FAILED: paginated.counts?.FAILED ?? 0,
+          },
           pagination: paginated.pagination ?? {
             page,
             limit: 20,
@@ -187,37 +186,60 @@ export default function ProductionQueuePage() {
     return () => controller.abort();
   }, [loadQueue]);
 
-  function changeFilter(nextStatus: FilterStatus) {
+  function changeFilter(nextStatus: QueueStatus) {
     setStatus(nextStatus);
     setPage(1);
     setSelected(null);
     setNotice("");
     setActionError("");
+    setError("");
   }
 
-  async function updateStatus(nextStatus: ProductionStatus) {
-    if (!selected || updating) return;
+  async function updateStatus(
+    nextStatus: ProductionStatus,
+    request: FlowRequest | null = selected,
+  ) {
+    if (!request || updating) return;
 
-    const allowed = transitions[selected.productionStatus];
+    const isAuthorization =
+      nextStatus === "IN_PRODUCTION" &&
+      request.productionStatus === "QUEUED";
 
-    if (!allowed.includes(nextStatus)) {
-      setActionError("This status transition is not allowed.");
+    const allowedTransitions: Record<ProductionStatus, ProductionStatus[]> = {
+      QUEUED: ["IN_PRODUCTION"],
+      IN_PRODUCTION: ["FAILED"],
+      READY_FOR_REVIEW: [],
+      FAILED: ["QUEUED"],
+    };
+
+    if (!allowedTransitions[request.productionStatus].includes(nextStatus)) {
+      const message = "This status transition is not allowed.";
+
+      if (selected?.id === request.id) {
+        setActionError(message);
+      } else {
+        setError(message);
+      }
+
       return;
     }
 
     const confirmed = window.confirm(
-      `Change "${selected.requestedTitle}" to ${formatStatus(nextStatus)}?`,
+      isAuthorization
+        ? `Accept "${request.requestedTitle}" and authorize production?`
+        : `Change "${request.requestedTitle}" to ${formatStatus(nextStatus)}?`,
     );
 
     if (!confirmed) return;
 
     setUpdating(true);
     setActionError("");
+    setError("");
     setNotice("");
 
     try {
       const response = await apiRequest<FlowRequest>(
-        `/api/v1/flow-requests/${encodeURIComponent(selected.id)}/production-status`,
+        `/api/v1/flow-requests/${encodeURIComponent(request.id)}/production-status`,
         {
           method: "PATCH",
           body: JSON.stringify({
@@ -226,23 +248,29 @@ export default function ProductionQueuePage() {
         },
       );
 
-      setSelected(response.data);
+      setSelected((current) =>
+        current?.id === request.id ? response.data : current,
+      );
+
       setNotice(
-        `Production status updated to ${formatStatus(nextStatus)}.`,
+        isAuthorization
+          ? `"${request.requestedTitle}" accepted and authorized for production.`
+          : `Production status updated to ${formatStatus(nextStatus)}.`,
       );
 
       await loadQueue();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setActionError(
-          "This request may have changed elsewhere. Refresh the queue and try again.",
-        );
-      } else {
-        setActionError(
-          err instanceof Error
+      const message =
+        err instanceof ApiError && err.status === 409
+          ? "This request may have changed elsewhere. Refresh the queue and try again."
+          : err instanceof Error
             ? err.message
-            : "Unable to update production status.",
-        );
+            : "Unable to update production status.";
+
+      if (selected?.id === request.id) {
+        setActionError(message);
+      } else {
+        setError(message);
       }
     } finally {
       setUpdating(false);
@@ -252,15 +280,10 @@ export default function ProductionQueuePage() {
   const requests = result?.data ?? [];
   const pagination = result?.pagination;
 
-  const counts = {
-    QUEUED: requests.filter((item) => item.productionStatus === "QUEUED").length,
-    IN_PRODUCTION: requests.filter(
-      (item) => item.productionStatus === "IN_PRODUCTION",
-    ).length,
-    READY_FOR_REVIEW: requests.filter(
-      (item) => item.productionStatus === "READY_FOR_REVIEW",
-    ).length,
-    FAILED: requests.filter((item) => item.productionStatus === "FAILED").length,
+  const counts: QueueCounts = result?.counts ?? {
+    QUEUED: 0,
+    IN_PRODUCTION: 0,
+    FAILED: 0,
   };
 
   return (
@@ -313,14 +336,12 @@ export default function ProductionQueuePage() {
           <span className="flow-summary-label">Queued</span>
           <strong>{counts.QUEUED}</strong>
         </div>
+
         <div>
           <span className="flow-summary-label">In Production</span>
           <strong>{counts.IN_PRODUCTION}</strong>
         </div>
-        <div>
-          <span className="flow-summary-label">Ready for Review</span>
-          <strong>{counts.READY_FOR_REVIEW}</strong>
-        </div>
+
         <div>
           <span className="flow-summary-label">Failed</span>
           <strong>{counts.FAILED}</strong>
@@ -332,6 +353,7 @@ export default function ProductionQueuePage() {
           <thead>
             <tr>
               <th>Requested Song</th>
+              <th>Source</th>
               <th>Category</th>
               <th>Production Status</th>
               <th>Approved At</th>
@@ -342,7 +364,7 @@ export default function ProductionQueuePage() {
           <tbody>
             {loading && !result ? (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   <div className="flow-request-state">
                     <LoaderCircle size={25} className="flow-queue-spin" />
                     Loading Production Queue...
@@ -351,7 +373,7 @@ export default function ProductionQueuePage() {
               </tr>
             ) : requests.length === 0 ? (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={6}>
                   <div className="flow-request-state">
                     <ListChecks size={30} />
                     <strong>No production requests found</strong>
@@ -369,11 +391,22 @@ export default function ProductionQueuePage() {
                       <div className="flow-request-icon">
                         <ListChecks size={19} />
                       </div>
+
                       <div>
                         <strong>{request.requestedTitle}</strong>
                         <span>{request.requestedArtist}</span>
                       </div>
                     </div>
+                  </td>
+
+                  <td>
+                    <span
+                      className={`flow-queue-source ${
+                        request.source === "ADMIN" ? "admin" : "user"
+                      }`}
+                    >
+                      {request.source === "ADMIN" ? "ADMIN" : "USER"}
+                    </span>
                   </td>
 
                   <td>
@@ -393,16 +426,39 @@ export default function ProductionQueuePage() {
                   </td>
 
                   <td>
-                    <button
-                      className="flow-view-button"
-                      onClick={() => {
-                        setSelected(request);
-                        setActionError("");
-                        setNotice("");
-                      }}
-                    >
-                      View details
-                    </button>
+                    <div className="flow-queue-row-actions">
+                      <button
+                        className="flow-view-button"
+                        onClick={() => {
+                          setSelected(request);
+                          setActionError("");
+                          setNotice("");
+                        }}
+                      >
+                        View details
+                      </button>
+
+                      {request.productionStatus === "QUEUED" && (
+                        <button
+                          className="flow-queue-row-accept"
+                          disabled={updating}
+                          onClick={() => {
+                            void updateStatus("IN_PRODUCTION", request);
+                          }}
+                          title="Authorize production"
+                          aria-label={`Authorize production for ${request.requestedTitle}`}
+                        >
+                          {updating ? (
+                            <LoaderCircle
+                              size={14}
+                              className="flow-queue-spin"
+                            />
+                          ) : (
+                            <CheckCircle2 size={17} />
+                          )}
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))
@@ -485,10 +541,12 @@ export default function ProductionQueuePage() {
                 <div className="flow-request-icon large">
                   <ListChecks size={24} />
                 </div>
+
                 <div>
                   <span className="flow-detail-eyebrow">
                     PRODUCTION REQUEST
                   </span>
+
                   <h3>{selected.requestedTitle}</h3>
                   <span>{selected.requestedArtist}</span>
                 </div>
@@ -501,29 +559,39 @@ export default function ProductionQueuePage() {
 
               <div className="flow-detail-section">
                 <h4>Request information</h4>
+
                 <div className="flow-detail-grid">
                   <div>
                     <span>Category</span>
                     <strong>{selected.category}</strong>
                   </div>
+
                   <div>
-                    <span>Requester ID</span>
-                    <strong>{selected.requesterUserId}</strong>
+                    <span>Request source</span>
+                    <strong>
+                      {selected.source === "ADMIN"
+                        ? "Admin-created"
+                        : selected.requesterUserId || "Unavailable"}
+                    </strong>
                   </div>
+
                   <div>
                     <span>Requested start</span>
                     <strong>{formatTimestamp(selected.startSeconds)}</strong>
                   </div>
+
                   <div>
                     <span>Requested end</span>
                     <strong>{formatTimestamp(selected.endSeconds)}</strong>
                   </div>
+
                   <div>
                     <span>Approved by</span>
                     <strong>
                       {selected.reviewedByAdmin?.name ?? "Not available"}
                     </strong>
                   </div>
+
                   <div>
                     <span>Approved at</span>
                     <strong>
@@ -537,6 +605,7 @@ export default function ProductionQueuePage() {
 
               <div className="flow-detail-section">
                 <h4>Source video</h4>
+
                 <a
                   className="flow-youtube-link"
                   href={selected.youtubeUrl}
@@ -565,6 +634,7 @@ export default function ProductionQueuePage() {
               {selected.flow && (
                 <div className="flow-detail-section">
                   <h4>Linked Flow</h4>
+
                   <div className="flow-linked-content">
                     <strong>{selected.flow.title}</strong>
                     <StatusBadge status={selected.flow.status} />
@@ -574,9 +644,12 @@ export default function ProductionQueuePage() {
 
               <div className="flow-queue-actions">
                 <h4>Production workflow</h4>
+
                 <p>
-                  Update the production stage as work progresses. These
-                  actions do not publish the Flow.
+                  Authorize queued requests for production. Requests in
+                  production will move to review when the VerseHana production
+                  pipeline sends its completed output. These actions do not
+                  publish the Flow.
                 </p>
 
                 {actionError && (
@@ -587,16 +660,13 @@ export default function ProductionQueuePage() {
                 )}
 
                 <div className="flow-queue-action-buttons">
-                  {transitions[selected.productionStatus].map((nextStatus) => (
+                  {selected.productionStatus === "QUEUED" && (
                     <button
-                      key={nextStatus}
-                      className={
-                        nextStatus === "FAILED"
-                          ? "flow-queue-fail-button"
-                          : "flow-queue-next-button"
-                      }
+                      className="flow-queue-next-button"
                       disabled={updating}
-                      onClick={() => void updateStatus(nextStatus)}
+                      onClick={() => {
+                        void updateStatus("IN_PRODUCTION", selected);
+                      }}
                     >
                       {updating ? (
                         <LoaderCircle
@@ -606,9 +676,59 @@ export default function ProductionQueuePage() {
                       ) : (
                         <CheckCircle2 size={16} />
                       )}
-                      {transitionLabels[nextStatus]}
+
+                      Authorize Production
                     </button>
-                  ))}
+                  )}
+
+                  {selected.productionStatus === "IN_PRODUCTION" && (
+                    <button
+                      className="flow-queue-fail-button"
+                      disabled={updating}
+                      onClick={() => {
+                        void updateStatus("FAILED", selected);
+                      }}
+                    >
+                      {updating ? (
+                        <LoaderCircle
+                          size={16}
+                          className="flow-queue-spin"
+                        />
+                      ) : (
+                        <X size={16} />
+                      )}
+
+                      Mark Production Failed
+                    </button>
+                  )}
+
+                  {selected.productionStatus === "FAILED" && (
+                    <button
+                      className="flow-queue-next-button"
+                      disabled={updating}
+                      onClick={() => {
+                        void updateStatus("QUEUED", selected);
+                      }}
+                    >
+                      {updating ? (
+                        <LoaderCircle
+                          size={16}
+                          className="flow-queue-spin"
+                        />
+                      ) : (
+                        <RefreshCw size={16} />
+                      )}
+
+                      Return to Queue
+                    </button>
+                  )}
+
+                  {selected.productionStatus === "READY_FOR_REVIEW" && (
+                    <p>
+                      This request belongs in the separate Ready for Review
+                      workflow, not the Production Queue.
+                    </p>
+                  )}
                 </div>
 
                 {updating && (

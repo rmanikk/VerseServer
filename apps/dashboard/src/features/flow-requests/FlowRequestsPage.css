@@ -643,3 +643,212 @@
     flex-direction: column;
   }
 }
+
+/* Admin create Flow */
+.flow-requests-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.flow-create-button {
+  display: flex;
+  min-height: 39px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid #35c9bc;
+  border-radius: 9px;
+  color: #07191b;
+  background: #35c9bc;
+  font-size: 12px;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+.flow-create-button:hover {
+  background: #56ddd0;
+}
+
+.flow-create-backdrop {
+  position: fixed;
+  z-index: 110;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 72%);
+  backdrop-filter: blur(5px);
+}
+
+.flow-create-modal {
+  width: min(540px, 100%);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #263442;
+  border-radius: 15px;
+  background: #0c141e;
+  box-shadow: 0 25px 80px rgb(0 0 0 / 40%);
+}
+
+.flow-create-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid #202d3a;
+}
+
+.flow-create-header h3 {
+  margin: 6px 0 0;
+  color: #f1f5f9;
+  font-size: 21px;
+}
+
+.flow-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 22px 24px;
+}
+
+.flow-create-description {
+  margin: 0;
+  color: #8291a2;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.flow-create-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #cbd5df;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.flow-create-form label > span {
+  color: #8291a2;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.flow-create-form input,
+.flow-create-form select,
+.flow-create-form textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 11px 12px;
+  border: 1px solid #344353;
+  border-radius: 9px;
+  outline: none;
+  color: #e5edf4;
+  background: #111c28;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.flow-create-form textarea {
+  resize: vertical;
+}
+
+.flow-create-form input:focus,
+.flow-create-form select:focus,
+.flow-create-form textarea:focus {
+  border-color: #35c9bc;
+}
+
+.flow-create-form input::placeholder,
+.flow-create-form textarea::placeholder {
+  color: #667789;
+}
+
+.flow-create-timestamp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.flow-create-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 5px;
+}
+
+.flow-create-actions button {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.flow-create-cancel {
+  border: 1px solid #344353;
+  color: #aebbc9;
+  background: #111a25;
+}
+
+.flow-create-submit {
+  border: 1px solid #35c9bc;
+  color: #07191b;
+  background: #35c9bc;
+}
+
+.flow-create-submit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 650px) {
+  .flow-requests-toolbar-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .flow-create-backdrop {
+    padding: 10px;
+  }
+
+  .flow-create-form {
+    padding: 18px;
+  }
+
+  .flow-create-timestamp-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.flow-source-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 9px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.flow-source-badge.user {
+  color: #8fcac4;
+  border-color: rgba(83, 190, 177, 0.25);
+  background: rgba(83, 190, 177, 0.08);
+}
+
+.flow-source-badge.admin {
+  color: #78cce8;
+  border-color: rgba(88, 190, 232, 0.3);
+  background: rgba(88, 190, 232, 0.1);
+}

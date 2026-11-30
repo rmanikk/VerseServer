@@ -7,6 +7,7 @@ import {
   getFlowRequestById,
   getUserFlowRequests,
   reviewFlowRequest,
+  createAdminFlowRequest,
 } from "./flow-request.service.js";
 
 import {
@@ -201,6 +202,50 @@ export async function reviewFlowRequestByAdmin(
     return res.status(500).json({
       success: false,
       message: "Unable to review Flow request.",
+    });
+  }
+}
+
+export async function createFlowRequestByAdmin(
+  req: AdminRequest,
+  res: Response,
+) {
+  if (!req.admin) {
+    return res.status(401).json({
+      success: false,
+      message: "Admin authentication required.",
+    });
+  }
+
+  const parsed = (
+    await import("./admin-create-flow.schema.js")
+  ).adminCreateFlowRequestSchema.safeParse(req.body);
+
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid admin Flow creation details.",
+      errors: parsed.error.flatten().fieldErrors,
+    });
+  }
+
+  try {
+    const request = await createAdminFlowRequest({
+      adminId: req.admin.id,
+      ...parsed.data,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Admin Flow request created and added to the Production Queue.",
+      data: request,
+    });
+  } catch (error) {
+    console.error("Admin Flow request creation failed:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to create admin Flow request.",
     });
   }
 }

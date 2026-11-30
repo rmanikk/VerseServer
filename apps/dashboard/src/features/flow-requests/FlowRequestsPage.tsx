@@ -8,6 +8,7 @@ import {
   ClipboardList,
   ExternalLink,
   LoaderCircle,
+  Plus,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -31,7 +32,8 @@ type ProductionStatus =
 
 type FlowRequest = {
   id: string;
-  requesterUserId: string;
+  requesterUserId: string | null;
+  source?: "USER" | "ADMIN";
   requestedTitle: string;
   requestedArtist: string;
   youtubeUrl: string;
@@ -123,6 +125,19 @@ export default function FlowRequestsPage() {
 
   const [adminNotes, setAdminNotes] = useState("");
   const [responseMessage, setResponseMessage] = useState("");
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
+
+  const [createTitle, setCreateTitle] = useState("");
+  const [createArtist, setCreateArtist] = useState("");
+  const [createYoutubeUrl, setCreateYoutubeUrl] = useState("");
+  const [createStart, setCreateStart] = useState("");
+  const [createEnd, setCreateEnd] = useState("");
+  const [createCategory, setCreateCategory] = useState<"GLOBAL" | "NEPALI" | "HINDI">("GLOBAL");
+  const [createMessage, setCreateMessage] = useState("");
+
 
   const loadRequests = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -270,6 +285,81 @@ export default function FlowRequestsPage() {
     }
   }
 
+
+  function parseTimestamp(value: string): number | undefined {
+    if (!value.trim()) return undefined;
+
+    const parts = value.trim().split(":");
+    if (parts.length > 2 || parts.some((part) => !/^\d+$/.test(part))) {
+      throw new Error("Use timestamps in seconds or MM:SS format.");
+    }
+
+    if (parts.length === 1) {
+      return Number(parts[0]);
+    }
+
+    return Number(parts[0]) * 60 + Number(parts[1]);
+  }
+
+  async function createAdminRequest(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (creating) return;
+
+    setCreateError("");
+
+    try {
+      const start = parseTimestamp(createStart);
+      const end = parseTimestamp(createEnd);
+
+      if ((start === undefined) !== (end === undefined)) {
+        throw new Error("Enter both timestamps or leave both blank.");
+      }
+
+      if (start !== undefined && end !== undefined && end <= start) {
+        throw new Error("End timestamp must be greater than start timestamp.");
+      }
+
+      setCreating(true);
+
+      const response = await apiRequest<FlowRequest>(
+        "/api/v1/flow-requests/admin-create",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            title: createTitle.trim(),
+            ...(createArtist.trim() ? { artist: createArtist.trim() } : {}),
+            youtubeUrl: createYoutubeUrl.trim(),
+            ...(start !== undefined ? { startSeconds: start, endSeconds: end } : {}),
+            category: createCategory,
+            ...(createMessage.trim() ? { message: createMessage.trim() } : {}),
+          }),
+        },
+      );
+
+      setCreateOpen(false);
+      setNotice(response.message || "Admin Flow created and added to Production Queue.");
+
+      setCreateTitle("");
+      setCreateArtist("");
+      setCreateYoutubeUrl("");
+      setCreateStart("");
+      setCreateEnd("");
+      setCreateCategory("GLOBAL");
+      setCreateMessage("");
+
+      setStatus("ALL");
+      setPage(1);
+
+      await loadRequests();
+    } catch (err) {
+      setCreateError(
+        err instanceof Error ? err.message : "Unable to create Flow request.",
+      );
+    } finally {
+      setCreating(false);
+    }
+  }
+
   const pagination = result?.pagination;
 
   return (
@@ -292,18 +382,31 @@ export default function FlowRequestsPage() {
           ))}
         </div>
 
-        <button
-          className="flow-refresh-button"
-          onClick={() => void loadRequests()}
-          disabled={loading}
-        >
+        <div className="flow-requests-toolbar-actions">
+          <button
+            className="flow-create-button"
+            onClick={() => {
+              setCreateError("");
+              setCreateOpen(true);
+            }}
+          >
+            <Plus size={16} />
+            Create Flow
+          </button>
+
+          <button
+            className="flow-refresh-button"
+            onClick={() => void loadRequests()}
+            disabled={loading}
+          >
           {loading ? (
             <LoaderCircle size={16} className="flow-spin" />
           ) : (
             <RefreshCw size={16} />
           )}
-          Refresh
-        </button>
+            Refresh
+          </button>
+        </div>
       </div>
 
       {notice && (
@@ -346,6 +449,7 @@ export default function FlowRequestsPage() {
             <thead>
               <tr>
                 <th>Requested song</th>
+                <th>Source</th>
                 <th>Category</th>
                 <th>Requested at</th>
                 <th>Status</th>
@@ -366,6 +470,15 @@ export default function FlowRequestsPage() {
                         <span>{request.requestedArtist}</span>
                       </div>
                     </div>
+                  </td>
+                  <td>
+                    <span
+                      className={`flow-source-badge ${
+                        request.source === "ADMIN" ? "admin" : "user"
+                      }`}
+                    >
+                      {request.source === "ADMIN" ? "ADMIN" : "USER"}
+                    </span>
                   </td>
                   <td>
                     <span className="flow-category">
@@ -431,6 +544,143 @@ export default function FlowRequestsPage() {
         </div>
       )}
 
+
+      {createOpen && (
+        <div className="flow-create-backdrop">
+          <section className="flow-create-modal" aria-label="Create Flow request">
+            <header className="flow-create-header">
+              <div>
+                <span className="flow-detail-eyebrow">ADMIN ACTION</span>
+                <h3>Create Flow</h3>
+              </div>
+              <button
+                className="flow-detail-close"
+                onClick={() => setCreateOpen(false)}
+                disabled={creating}
+                aria-label="Close create form"
+              >
+                <X size={19} />
+              </button>
+            </header>
+
+            <form onSubmit={createAdminRequest} className="flow-create-form">
+              <p className="flow-create-description">
+                Create an admin-originated request. It will be approved and queued
+                automatically, but production will not start until separately authorized.
+              </p>
+
+              <label>
+                Song title
+                <input
+                  value={createTitle}
+                  onChange={(e) => setCreateTitle(e.target.value)}
+                  maxLength={160}
+                  required
+                  placeholder="Enter song title"
+                />
+              </label>
+
+              <label>
+                Artist <span>Optional</span>
+                <input
+                  value={createArtist}
+                  onChange={(e) => setCreateArtist(e.target.value)}
+                  maxLength={120}
+                  placeholder="Artist name"
+                />
+              </label>
+
+              <label>
+                YouTube URL
+                <input
+                  type="url"
+                  value={createYoutubeUrl}
+                  onChange={(e) => setCreateYoutubeUrl(e.target.value)}
+                  required
+                  placeholder="https://www.youtube.com/watch?v=..."
+                />
+              </label>
+
+              <div className="flow-create-timestamp-grid">
+                <label>
+                  Start <span>Optional</span>
+                  <input
+                    value={createStart}
+                    onChange={(e) => setCreateStart(e.target.value)}
+                    placeholder="0 or 1:20"
+                  />
+                </label>
+
+                <label>
+                  End <span>Optional</span>
+                  <input
+                    value={createEnd}
+                    onChange={(e) => setCreateEnd(e.target.value)}
+                    placeholder="0 or 3:45"
+                  />
+                </label>
+              </div>
+
+              <label>
+                Category
+                <select
+                  value={createCategory}
+                  onChange={(e) =>
+                    setCreateCategory(e.target.value as "GLOBAL" | "NEPALI" | "HINDI")
+                  }
+                >
+                  <option value="GLOBAL">Global</option>
+                  <option value="NEPALI">Nepali</option>
+                  <option value="HINDI">Hindi</option>
+                </select>
+              </label>
+
+              <label>
+                Message <span>Optional</span>
+                <textarea
+                  value={createMessage}
+                  onChange={(e) => setCreateMessage(e.target.value)}
+                  maxLength={500}
+                  rows={3}
+                  placeholder="Internal context for this request..."
+                />
+              </label>
+
+              {createError && (
+                <div className="flow-review-error" role="alert">
+                  <AlertCircle size={16} />
+                  {createError}
+                </div>
+              )}
+
+              <div className="flow-create-actions">
+                <button
+                  type="button"
+                  className="flow-create-cancel"
+                  onClick={() => setCreateOpen(false)}
+                  disabled={creating}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="flow-create-submit"
+                  disabled={creating}
+                >
+                  {creating ? (
+                    <LoaderCircle size={16} className="flow-spin" />
+                  ) : (
+                    <Check size={16} />
+                  )}
+                  Create and queue
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
       {(detailLoading || selected) && (
         <div className="flow-request-backdrop">
           <section
@@ -493,8 +743,12 @@ export default function FlowRequestsPage() {
                       <strong>{selected.category.replaceAll("_", " ")}</strong>
                     </div>
                     <div>
-                      <span>Requester ID</span>
-                      <strong>{selected.requesterUserId}</strong>
+                      <span>Request source</span>
+                      <strong>
+                        {selected.source === "ADMIN"
+                          ? "Admin-created"
+                          : selected.requesterUserId || "Unavailable"}
+                      </strong>
                     </div>
                     <div>
                       <span>Start timestamp</span>

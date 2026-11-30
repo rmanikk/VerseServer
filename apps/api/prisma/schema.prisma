@@ -19,6 +19,11 @@ enum FlowCategory {
   ADMIN_CHOICE
 }
 
+enum FlowRequestSource {
+  USER
+  ADMIN
+}
+
 enum FlowRequestStatus {
   PENDING
   APPROVED
@@ -343,7 +348,8 @@ model SongRequest {
   id String @id @default(cuid())
 
   // External VerseHana user ID
-  requesterUserId String
+  requesterUserId String?
+  source          FlowRequestSource @default(USER)
 
   requestedTitle  String
   requestedArtist String?
@@ -431,7 +437,8 @@ model Admin {
 model FlowRequest {
   id String @id @default(cuid())
 
-  requesterUserId String
+  requesterUserId String?
+  source          FlowRequestSource @default(USER)
 
   requestedTitle  String
   requestedArtist String?

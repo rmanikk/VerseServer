@@ -15,7 +15,6 @@ interface QueueListInput {
 const ACTIVE_QUEUE_STATUSES: FlowProductionStatus[] = [
   FlowProductionStatus.QUEUED,
   FlowProductionStatus.IN_PRODUCTION,
-  FlowProductionStatus.READY_FOR_REVIEW,
   FlowProductionStatus.FAILED,
 ];
 
@@ -44,7 +43,12 @@ export async function getProductionQueue(input: QueueListInput) {
       : { in: ACTIVE_QUEUE_STATUSES },
   };
 
-  const [requests, total] = await prisma.$transaction([
+  const countWhere: Prisma.FlowRequestWhereInput = {
+    status: FlowRequestStatus.APPROVED,
+    productionStatus: { in: ACTIVE_QUEUE_STATUSES },
+  };
+
+  const [requests, total, groupedCounts] = await prisma.$transaction([
     prisma.flowRequest.findMany({
       where,
       include: {
@@ -63,10 +67,36 @@ export async function getProductionQueue(input: QueueListInput) {
       take: input.limit,
     }),
     prisma.flowRequest.count({ where }),
+    prisma.flowRequest.groupBy({
+      by: ["productionStatus"],
+      where: countWhere,
+      _count: { _all: true },
+    }),
   ]);
+
+  const counts = {
+    QUEUED: 0,
+    IN_PRODUCTION: 0,
+    FAILED: 0,
+  };
+
+  for (const group of groupedCounts) {
+    switch (group.productionStatus) {
+      case FlowProductionStatus.QUEUED:
+        counts.QUEUED = group._count._all;
+        break;
+      case FlowProductionStatus.IN_PRODUCTION:
+        counts.IN_PRODUCTION = group._count._all;
+        break;
+      case FlowProductionStatus.FAILED:
+        counts.FAILED = group._count._all;
+        break;
+    }
+  }
 
   return {
     requests,
+    counts,
     pagination: {
       page: input.page,
       limit: input.limit,

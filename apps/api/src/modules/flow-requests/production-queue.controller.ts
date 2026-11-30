@@ -38,6 +38,7 @@ export async function listProductionQueue(
     return res.status(200).json({
       success: true,
       data: result.requests,
+      counts: result.counts,
       pagination: result.pagination,
     });
   } catch (error) {

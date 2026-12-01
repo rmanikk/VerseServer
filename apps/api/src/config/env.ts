@@ -23,6 +23,13 @@ const envSchema = z.object({
   B2_BUCKET_NAME: z.string().min(1, "B2_BUCKET_NAME is required"),
   B2_ACCESS_KEY_ID: z.string().min(1, "B2_ACCESS_KEY_ID is required"),
   B2_SECRET_ACCESS_KEY: z.string().min(1, "B2_SECRET_ACCESS_KEY is required"),
+
+  // Backblaze B2 storage dedicated to VerseFlow videos
+  B2_FLOWS_ENDPOINT: z.string().url("B2_FLOWS_ENDPOINT must be a valid URL"),
+  B2_FLOWS_REGION: z.string().min(1, "B2_FLOWS_REGION is required"),
+  B2_FLOWS_BUCKET_NAME: z.string().min(1, "B2_FLOWS_BUCKET_NAME is required"),
+  B2_FLOWS_KEY_ID: z.string().min(1, "B2_FLOWS_KEY_ID is required"),
+  B2_FLOWS_APPLICATION_KEY: z.string().min(1, "B2_FLOWS_APPLICATION_KEY is required"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

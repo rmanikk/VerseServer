@@ -139,44 +139,80 @@ export async function updateProductionStatus(
   requestId: string,
   nextStatus: FlowProductionStatus,
 ): Promise<TransitionResult> {
-  const current = await prisma.flowRequest.findUnique({
-    where: { id: requestId },
-    select: {
-      id: true,
-      status: true,
-      productionStatus: true,
-    },
+  const outcome = await prisma.$transaction(async (tx) => {
+    const current = await tx.flowRequest.findUnique({
+      where: { id: requestId },
+      select: {
+        id: true,
+        status: true,
+        productionStatus: true,
+        requestedTitle: true,
+        category: true,
+        startSeconds: true,
+        endSeconds: true,
+      },
+    });
+
+    if (!current) {
+      return { kind: "NOT_FOUND" as const };
+    }
+
+    if (
+      current.status !== FlowRequestStatus.APPROVED ||
+      !current.productionStatus ||
+      !ALLOWED_TRANSITIONS[current.productionStatus].includes(nextStatus)
+    ) {
+      return {
+        kind: "INVALID_TRANSITION" as const,
+        currentStatus: current.productionStatus,
+        requestedStatus: nextStatus,
+      };
+    }
+
+    const updated = await tx.flowRequest.updateMany({
+      where: {
+        id: requestId,
+        status: FlowRequestStatus.APPROVED,
+        productionStatus: current.productionStatus,
+      },
+      data: {
+        productionStatus: nextStatus,
+      },
+    });
+
+    if (updated.count === 0) {
+      return { kind: "CONFLICT" as const };
+    }
+
+    // Create the linked Flow record when production is first authorized.
+    if (
+      current.productionStatus === FlowProductionStatus.QUEUED &&
+      nextStatus === FlowProductionStatus.IN_PRODUCTION
+    ) {
+      const existingFlow = await tx.flow.findUnique({
+        where: { flowRequestId: requestId },
+        select: { id: true },
+      });
+
+      if (!existingFlow) {
+        await tx.flow.create({
+          data: {
+            title: current.requestedTitle,
+            category: current.category,
+            flowRequestId: requestId,
+            startSeconds: current.startSeconds,
+            endSeconds: current.endSeconds,
+            // Flow status remains DRAFT until admin approval.
+          },
+        });
+      }
+    }
+
+    return { kind: "UPDATED" as const };
   });
 
-  if (!current) {
-    return { kind: "NOT_FOUND" };
-  }
-
-  if (
-    current.status !== FlowRequestStatus.APPROVED ||
-    !current.productionStatus ||
-    !ALLOWED_TRANSITIONS[current.productionStatus].includes(nextStatus)
-  ) {
-    return {
-      kind: "INVALID_TRANSITION",
-      currentStatus: current.productionStatus,
-      requestedStatus: nextStatus,
-    };
-  }
-
-  const updated = await prisma.flowRequest.updateMany({
-    where: {
-      id: requestId,
-      status: FlowRequestStatus.APPROVED,
-      productionStatus: current.productionStatus,
-    },
-    data: {
-      productionStatus: nextStatus,
-    },
-  });
-
-  if (updated.count === 0) {
-    return { kind: "CONFLICT" };
+  if (outcome.kind !== "UPDATED") {
+    return outcome;
   }
 
   const request = await getRequestWithRelations(requestId);

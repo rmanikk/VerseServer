@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Disc3,
   FileAudio,
+  Film,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -20,6 +21,8 @@ import LoginPage from "./auth/LoginPage";
 import SongSubmissionsPage from "./features/song-submissions/SongSubmissionsPage";
 import FlowRequestsPage from "./features/flow-requests/FlowRequestsPage";
 import ProductionQueuePage from "./features/production-queue/ProductionQueuePage";
+import ReadyForReviewPage from "./features/flow-reviews/ReadyForReviewPage";
+import PublishedFlowsPage from "./features/published-flows/PublishedFlowsPage";
 import ArtistApplicationsPage from "./features/artist-applications/ArtistApplicationsPage";
 import ArtistsPage from "./features/artists/ArtistsPage";
 import SongsPage from "./features/songs/SongsPage";
@@ -33,6 +36,8 @@ const navigation = [
   { label: "Song Submissions", icon: FileAudio },
   { label: "Flow Requests", icon: ClipboardList },
   { label: "Production Queue", icon: ListChecks },
+  { label: "Ready for Review", icon: Film },
+  { label: "Published Flows", icon: Film },
   { label: "Artist Applications", icon: Users },
   { label: "Artists", icon: Music2 },
   { label: "Songs", icon: Disc3 },
@@ -63,6 +68,8 @@ function App() {
     "Song Submissions": "Review and manage incoming music submissions.",
     "Flow Requests": "Review user requests for new VerseFlow content.",
     "Production Queue": "Manage approved requests moving through VerseFlow production.",
+    "Ready for Review": "Preview and approve completed VerseFlow videos before publication.",
+    "Published Flows": "Manage published VerseFlow content across all categories.",
     "Artist Applications": "Review artist applications from VerseHana.",
     Artists: "Manage registered artists and their catalogue.",
     Songs: "Manage the published music catalogue.",
@@ -230,6 +237,10 @@ function App() {
             <FlowRequestsPage />
           ) : activePage === "Production Queue" ? (
             <ProductionQueuePage />
+          ) : activePage === "Ready for Review" ? (
+            <ReadyForReviewPage />
+          ) : activePage === "Published Flows" ? (
+            <PublishedFlowsPage />
           ) : activePage === "Artist Applications" ? (
             <ArtistApplicationsPage />
           ) : activePage === "Artists" ? (

@@ -17,11 +17,20 @@ import {
   changeProductionStatus,
 } from "./production-queue.controller.js";
 
+import {
+  listReadyForReview,
+  reviewReadyFlow,
+} from "../flow-reviews/flow-review.controller.js";
+
 const router = Router();
 
 // VerseHana service routes
 router.post("/", requireVerseHanaService, submitFlowRequest);
 router.get("/my-requests", requireVerseHanaService, listMyFlowRequests);
+
+// Admin Ready for Review routes
+router.get("/ready-for-review", requireAdmin, listReadyForReview);
+router.patch("/:id/review-decision", requireAdmin, reviewReadyFlow);
 
 // Admin production queue routes
 router.get("/production-queue", requireAdmin, listProductionQueue);

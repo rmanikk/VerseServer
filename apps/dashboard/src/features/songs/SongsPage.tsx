@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { apiRequest } from "../../lib/api";
+import BulkSongUploader from "./BulkSongUploader";
 import "./SongsPage.css";
 
 type SongStatus =
@@ -307,8 +308,11 @@ export default function SongsPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
   const [formOpen, setFormOpen] = useState(false);
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [form, setForm] = useState<SongForm>(emptyForm);
+  const [selectedDraftIds, setSelectedDraftIds] = useState<string[]>([]);
+  const [publishingDrafts, setPublishingDrafts] = useState(false);
 
   const loadSongs = useCallback(async () => {
     setLoading(true);
@@ -327,7 +331,22 @@ export default function SongsPage() {
         `/api/v1/songs/admin?${params.toString()}`,
       );
 
-      setSongs(response.data ?? []);
+      const loadedSongs = response.data ?? [];
+      setSongs(loadedSongs);
+
+      const eligibleDraftIds = new Set(
+        loadedSongs
+          .filter(
+            (song) =>
+              song.status === "DRAFT" &&
+              song.source === "ADMIN_UPLOAD",
+          )
+          .map((song) => song.id),
+      );
+
+      setSelectedDraftIds((current) =>
+        current.filter((id) => eligibleDraftIds.has(id)),
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not load the song catalogue.",
@@ -562,6 +581,39 @@ export default function SongsPage() {
     }
   };
 
+  const publishSelectedDrafts = async () => {
+    if (selectedDraftIds.length === 0 || publishingDrafts) return;
+
+    const confirmed = window.confirm(
+      `Publish ${selectedDraftIds.length} selected draft song(s)? Each must have verified audio, at least one genre, and at least one mood.`,
+    );
+    if (!confirmed) return;
+
+    setError("");
+    setNotice("");
+    setPublishingDrafts(true);
+
+    try {
+      const response = await apiRequest<{ publishedCount: number }>(
+        "/api/v1/songs/admin/bulk-publish",
+        {
+          method: "POST",
+          body: JSON.stringify({ songIds: selectedDraftIds }),
+        },
+      );
+
+      setSelectedDraftIds([]);
+      setNotice(`${response.data.publishedCount} song(s) published successfully.`);
+      await loadSongs();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not publish the selected drafts.",
+      );
+    } finally {
+      setPublishingDrafts(false);
+    }
+  };
+
   const changeSongStatus = async (
     song: Song,
     action: "archive" | "restore",
@@ -634,6 +686,17 @@ export default function SongsPage() {
 
   return (
     <section className="songs-page">
+      {bulkUploadOpen && (
+        <BulkSongUploader
+          artists={metadata.artists}
+          onClose={() => setBulkUploadOpen(false)}
+          onComplete={() => {
+            setBulkUploadOpen(false);
+            void loadSongs();
+          }}
+        />
+      )}
+
       <div className="songs-summary">
         <article>
           <span>Loaded songs</span>
@@ -701,6 +764,30 @@ export default function SongsPage() {
 
           <button
             type="button"
+            className="songs-bulk-button"
+            onClick={() => setBulkUploadOpen(true)}
+            disabled={metadataLoading || metadata.artists.length === 0}
+          >
+            <Upload size={16} />
+            Bulk upload
+          </button>
+
+          <button
+            type="button"
+            className="songs-publish-selected-button"
+            onClick={() => void publishSelectedDrafts()}
+            disabled={selectedDraftIds.length === 0 || publishingDrafts}
+          >
+            {publishingDrafts ? (
+              <LoaderCircle className="songs-spinner" size={16} />
+            ) : (
+              <Check size={16} />
+            )}
+            Publish selected drafts ({selectedDraftIds.length})
+          </button>
+
+          <button
+            type="button"
             className="songs-add-button"
             onClick={openCreateForm}
             disabled={metadataLoading || metadata.artists.length === 0}
@@ -752,6 +839,7 @@ export default function SongsPage() {
           <table className="songs-table">
             <thead>
               <tr>
+                <th aria-label="Select draft songs">Select</th>
                 <th>Song</th>
                 <th>Artist</th>
                 <th>Duration</th>
@@ -767,6 +855,25 @@ export default function SongsPage() {
 
                 return (
                   <tr key={song.id}>
+                    <td>
+                      {song.status === "DRAFT" && song.source === "ADMIN_UPLOAD" ? (
+                        <input
+                          className="songs-draft-checkbox"
+                          type="checkbox"
+                          aria-label={`Select ${song.title} for publishing`}
+                          checked={selectedDraftIds.includes(song.id)}
+                          onChange={(event) => {
+                            setSelectedDraftIds((current) =>
+                              event.target.checked
+                                ? [...current, song.id]
+                                : current.filter((id) => id !== song.id),
+                            );
+                          }}
+                        />
+                      ) : (
+                        <span aria-hidden="true">—</span>
+                      )}
+                    </td>
                     <td>
                       <div className="song-title-cell">
                         <div className="song-cover-placeholder">

@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   createAdminSongSchema,
   createAdminSongUploadSchema,
+  bulkPublishAdminSongsSchema,
   updateAdminSongSchema,
   adminSongIdSchema,
 } from "./song-admin.schema.js";
@@ -15,6 +16,8 @@ import {
   createAdminSong,
   createAdminSongAudioUpload,
   confirmAdminSongAudioUpload,
+  confirmAdminSongAudioUploadAsDraft,
+  bulkPublishAdminSongs,
   updateAdminSong,
   archiveAdminSong,
   restoreAdminSong,
@@ -134,6 +137,47 @@ export async function confirmAdminSongAudioUploadController(
     return res.status(200).json({
       success: true,
       message: "Audio upload confirmed and song published successfully.",
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+
+export async function confirmAdminSongAudioUploadAsDraftController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const params = audioAssetIdSchema.parse(req.params);
+    const result = await confirmAdminSongAudioUploadAsDraft(
+      params.audioAssetId,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Bulk audio upload verified. Song remains a draft.",
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function bulkPublishAdminSongsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const input = bulkPublishAdminSongsSchema.parse(req.body);
+    const result = await bulkPublishAdminSongs(input.songIds);
+
+    return res.status(200).json({
+      success: true,
+      message: `${result.publishedCount} song(s) published successfully.`,
       data: result,
     });
   } catch (error) {

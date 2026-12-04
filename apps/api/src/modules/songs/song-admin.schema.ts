@@ -69,6 +69,25 @@ export const createAdminSongUploadSchema = z
   })
   .strict();
 
+export const bulkPublishAdminSongsSchema = z
+  .object({
+    songIds: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (new Set(data.songIds).size !== data.songIds.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["songIds"],
+        message: "Duplicate song IDs are not allowed.",
+      });
+    }
+  });
+
+export type BulkPublishAdminSongsInput = z.infer<
+  typeof bulkPublishAdminSongsSchema
+>;
+
 export const adminSongIdSchema = z
   .object({
     songId: z.string().trim().min(1).max(128),

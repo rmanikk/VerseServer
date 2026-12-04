@@ -16,6 +16,8 @@ import {
   createAdminSongController,
   createAdminSongAudioUploadController,
   confirmAdminSongAudioUploadController,
+  confirmAdminSongAudioUploadAsDraftController,
+  bulkPublishAdminSongsController,
   updateAdminSongController,
   archiveAdminSongController,
   restoreAdminSongController,
@@ -45,6 +47,18 @@ router.post(
   "/admin/audio-assets/:audioAssetId/confirm",
   requireAdmin,
   confirmAdminSongAudioUploadController,
+);
+
+router.post(
+  "/admin/audio-assets/:audioAssetId/confirm-draft",
+  requireAdmin,
+  confirmAdminSongAudioUploadAsDraftController,
+);
+
+router.post(
+  "/admin/bulk-publish",
+  requireAdmin,
+  bulkPublishAdminSongsController,
 );
 
 router.patch(

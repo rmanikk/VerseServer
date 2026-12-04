@@ -1,0 +1,344 @@
+.bulk-upload-backdrop {
+  position: fixed;
+  z-index: 1100;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(2, 9, 13, 0.82);
+  backdrop-filter: blur(7px);
+}
+
+.bulk-upload-modal {
+  display: flex;
+  width: min(1500px, 100%);
+  max-height: 94vh;
+  flex-direction: column;
+  overflow: hidden;
+  color: #f2f7f8;
+  background: #0d1921;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 15px;
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.5);
+}
+
+.bulk-upload-header,
+.bulk-upload-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bulk-upload-header h2 {
+  margin: 6px 0 4px;
+  font-size: 20px;
+}
+
+.bulk-upload-header p,
+.bulk-upload-eyebrow {
+  margin: 0;
+  color: #91a0aa;
+  font-size: 12px;
+}
+
+.bulk-upload-eyebrow {
+  color: #55d6c8;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.bulk-upload-close {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  color: #a5b0b7;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.bulk-upload-content {
+  min-height: 0;
+  padding: 20px;
+  overflow: auto;
+}
+
+.bulk-upload-picker {
+  display: flex;
+  min-height: 185px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #9eafb8;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(73, 213, 197, 0.35);
+  border-radius: 12px;
+}
+
+.bulk-upload-picker input {
+  display: none;
+}
+
+.bulk-upload-picker strong {
+  color: #f2f7f8;
+  font-size: 14px;
+}
+
+.bulk-upload-picker span {
+  font-size: 11px;
+}
+
+.bulk-upload-picker button,
+.bulk-primary-button,
+.bulk-secondary-button {
+  display: inline-flex;
+  min-height: 37px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bulk-upload-picker button,
+.bulk-primary-button {
+  color: #061b1b;
+  background: #49d5c5;
+  border: 1px solid #49d5c5;
+}
+
+.bulk-secondary-button {
+  color: #c1cbd0;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.bulk-upload-info {
+  margin: 14px 0;
+  padding: 11px 13px;
+  color: #aebbc2;
+  background: rgba(73, 213, 197, 0.06);
+  border: 1px solid rgba(73, 213, 197, 0.13);
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.bulk-upload-error,
+.bulk-upload-message,
+.bulk-upload-published {
+  margin: 12px 0;
+  padding: 11px 13px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.bulk-upload-error {
+  color: #ffaaaa;
+  background: rgba(220, 75, 75, 0.09);
+  border: 1px solid rgba(220, 75, 75, 0.22);
+}
+
+.bulk-upload-message,
+.bulk-upload-published {
+  color: #75dcca;
+  background: rgba(53, 201, 188, 0.08);
+  border: 1px solid rgba(53, 201, 188, 0.2);
+}
+
+.bulk-upload-published {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bulk-upload-summary {
+  display: flex;
+  justify-content: space-between;
+  margin: 18px 0 10px;
+  color: #dce5e8;
+  font-size: 12px;
+}
+
+.bulk-upload-summary span {
+  color: #91a0aa;
+}
+
+.bulk-upload-table-wrap {
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 9px;
+}
+
+.bulk-upload-table {
+  width: 100%;
+  min-width: 1150px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.bulk-upload-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: #aab8bf;
+  background: #14232c;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.bulk-upload-table th,
+.bulk-upload-table td {
+  padding: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  vertical-align: top;
+}
+
+.bulk-upload-table input:not([type="checkbox"]),
+.bulk-upload-table select {
+  width: 145px;
+  min-height: 32px;
+  padding: 6px 8px;
+  color: #edf4f6;
+  background: #101e27;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.bulk-upload-table select[multiple] {
+  width: 125px;
+  height: 90px;
+}
+
+.bulk-upload-table option {
+  padding: 4px;
+  background: #101e27;
+}
+
+.bulk-upload-table input[type="checkbox"] {
+  accent-color: #49d5c5;
+}
+
+.bulk-song-file {
+  min-width: 190px;
+}
+
+.bulk-song-file input {
+  display: block;
+}
+
+.bulk-song-file small {
+  display: block;
+  max-width: 190px;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+  color: #8f9fa8;
+}
+
+.bulk-song-file .bulk-row-error {
+  color: #ff9999;
+}
+
+.bulk-upload-table .bulk-language-input {
+  width: 100px;
+}
+
+.bulk-status {
+  display: inline-block;
+  padding: 5px 7px;
+  border-radius: 5px;
+  color: #b8c5ca;
+  background: rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
+
+.bulk-status.uploading {
+  color: #f2ce83;
+  background: rgba(242, 206, 131, 0.1);
+}
+
+.bulk-status.uploaded {
+  color: #75dcca;
+  background: rgba(53, 201, 188, 0.1);
+}
+
+.bulk-status.failed {
+  color: #ffaaaa;
+  background: rgba(220, 75, 75, 0.1);
+}
+
+.bulk-upload-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 0;
+}
+
+.bulk-upload-footer > span {
+  color: #91a0aa;
+  font-size: 11px;
+}
+
+.bulk-upload-footer > div {
+  display: flex;
+  gap: 9px;
+}
+
+.bulk-upload-footer button:disabled,
+.bulk-upload-picker button:disabled,
+.bulk-upload-close:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bulk-spin {
+  animation: bulk-spin 0.9s linear infinite;
+}
+
+@keyframes bulk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 700px) {
+  .bulk-upload-backdrop {
+    padding: 6px;
+  }
+
+  .bulk-upload-modal {
+    max-height: 98vh;
+  }
+
+  .bulk-upload-header,
+  .bulk-upload-footer {
+    padding: 13px;
+  }
+
+  .bulk-upload-content {
+    padding: 12px;
+  }
+
+  .bulk-upload-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .bulk-upload-footer > div {
+    width: 100%;
+  }
+
+  .bulk-upload-footer button {
+    flex: 1;
+  }
+}

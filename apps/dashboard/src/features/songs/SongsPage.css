@@ -1017,3 +1017,64 @@
   cursor: pointer;
 }
 
+
+.songs-bulk-button {
+  display: inline-flex;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  color: #55d6c8;
+  background: rgba(73, 213, 197, 0.08);
+  border: 1px solid rgba(73, 213, 197, 0.3);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.songs-bulk-button:hover {
+  background: rgba(73, 213, 197, 0.15);
+}
+
+.songs-bulk-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+
+.songs-publish-selected-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 13px;
+  color: #49d5c5;
+  background: rgba(53, 201, 188, 0.1);
+  border: 1px solid rgba(53, 201, 188, 0.24);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.songs-publish-selected-button:hover:not(:disabled) {
+  background: rgba(53, 201, 188, 0.17);
+  border-color: rgba(53, 201, 188, 0.4);
+}
+
+.songs-publish-selected-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.songs-draft-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: #35c9bc;
+  cursor: pointer;
+}

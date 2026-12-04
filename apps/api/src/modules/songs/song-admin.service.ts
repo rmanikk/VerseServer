@@ -25,6 +25,30 @@ import type {
 const MAX_AUDIO_SIZE = 100 * 1024 * 1024;
 const AUDIO_CONTENT_TYPE = "audio/mpeg";
 
+const VERSEHANA_GENRE_SLUGS = [
+  "electronic",
+  "hip-hop",
+  "pop",
+  "rock",
+  "r-and-b",
+  "jazz",
+  "classical",
+  "lo-fi",
+  "metal",
+  "indie",
+] as const;
+
+const VERSEHANA_MOOD_SLUGS = [
+  "happy",
+  "calm",
+  "rain",
+  "night",
+  "love",
+  "focus",
+  "party",
+  "sad",
+] as const;
+
 function createSlugBase(title: string) {
   return (
     title
@@ -78,7 +102,10 @@ async function validateSongRelations(input: {
 
   if (input.genreIds?.length) {
     const genres = await prisma.genre.findMany({
-      where: { id: { in: input.genreIds } },
+      where: {
+        id: { in: input.genreIds },
+        slug: { in: [...VERSEHANA_GENRE_SLUGS] },
+      },
       select: { id: true },
     });
 
@@ -89,7 +116,10 @@ async function validateSongRelations(input: {
 
   if (input.moodIds?.length) {
     const moods = await prisma.mood.findMany({
-      where: { id: { in: input.moodIds } },
+      where: {
+        id: { in: input.moodIds },
+        slug: { in: [...VERSEHANA_MOOD_SLUGS] },
+      },
       select: { id: true },
     });
 
@@ -209,10 +239,16 @@ export async function getAdminSongMetadataOptions() {
       orderBy: { name: "asc" },
     }),
     prisma.genre.findMany({
+      where: {
+        slug: { in: [...VERSEHANA_GENRE_SLUGS] },
+      },
       select: { id: true, name: true, slug: true },
       orderBy: { name: "asc" },
     }),
     prisma.mood.findMany({
+      where: {
+        slug: { in: [...VERSEHANA_MOOD_SLUGS] },
+      },
       select: { id: true, name: true, slug: true },
       orderBy: { name: "asc" },
     }),
@@ -445,6 +481,194 @@ export async function confirmAdminSongAudioUpload(audioAssetId: string) {
       audioAssetId: asset.id,
       confirmed: true,
       published: true,
+    };
+  });
+}
+
+
+export async function confirmAdminSongAudioUploadAsDraft(
+  audioAssetId: string,
+) {
+  const asset = await prisma.audioAsset.findUnique({
+    where: { id: audioAssetId },
+    select: {
+      id: true,
+      songId: true,
+      objectKey: true,
+      bucketName: true,
+      contentType: true,
+      fileSizeBytes: true,
+      status: true,
+      song: {
+        select: {
+          id: true,
+          source: true,
+          status: true,
+        },
+      },
+    },
+  });
+
+  if (!asset) {
+    throw new Error("Audio asset not found.");
+  }
+
+  if (asset.song.source !== SongSource.ADMIN_UPLOAD) {
+    throw new Error("This audio asset does not belong to an admin-created song.");
+  }
+
+  if (asset.song.status !== SongStatus.DRAFT) {
+    throw new Error("This song is no longer awaiting a bulk audio upload.");
+  }
+
+  if (asset.status !== AudioAssetStatus.UPLOADING) {
+    throw new Error("This audio upload has already been processed.");
+  }
+
+  if (asset.bucketName !== env.B2_BUCKET_NAME) {
+    throw new Error("Audio asset bucket does not match the configured bucket.");
+  }
+
+  if (asset.contentType !== AUDIO_CONTENT_TYPE) {
+    throw new Error("Audio asset is not an MP3.");
+  }
+
+  const metadata = await getB2ObjectMetadata(asset.objectKey);
+
+  if (!metadata) {
+    throw new Error("Uploaded audio file was not found in storage.");
+  }
+
+  if (metadata.contentLength !== Number(asset.fileSizeBytes)) {
+    throw new Error("Uploaded audio file size does not match.");
+  }
+
+  if (metadata.contentType?.toLowerCase() !== AUDIO_CONTENT_TYPE) {
+    throw new Error("Uploaded audio file is not a valid MP3 content type.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updatedAsset = await tx.audioAsset.updateMany({
+      where: {
+        id: asset.id,
+        songId: asset.songId,
+        status: AudioAssetStatus.UPLOADING,
+      },
+      data: {
+        status: AudioAssetStatus.READY,
+        isDefault: true,
+      },
+    });
+
+    if (updatedAsset.count !== 1) {
+      throw new Error("Audio upload was already processed.");
+    }
+
+    return {
+      songId: asset.songId,
+      audioAssetId: asset.id,
+      confirmed: true,
+      published: false,
+    };
+  });
+}
+
+export async function bulkPublishAdminSongs(songIds: string[]) {
+  const uniqueSongIds = [...new Set(songIds)];
+
+  if (uniqueSongIds.length !== songIds.length) {
+    throw new Error("Duplicate song IDs are not allowed.");
+  }
+
+  if (uniqueSongIds.length === 0) {
+    throw new Error("Select at least one song to publish.");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const songs = await tx.song.findMany({
+      where: {
+        id: { in: uniqueSongIds },
+        source: SongSource.ADMIN_UPLOAD,
+        status: SongStatus.DRAFT,
+      },
+      select: {
+        id: true,
+        audioAssets: {
+          where: {
+            status: AudioAssetStatus.READY,
+            isDefault: true,
+          },
+          select: { id: true },
+          take: 1,
+        },
+        genres: {
+          select: { id: true },
+        },
+        moods: {
+          select: { id: true },
+        },
+      },
+    });
+
+    if (songs.length !== uniqueSongIds.length) {
+      throw new Error(
+        "One or more songs are missing, are not admin drafts, or have already been published.",
+      );
+    }
+
+    const songsWithoutReadyAudio = songs.filter(
+      (song) => song.audioAssets.length === 0,
+    );
+
+    if (songsWithoutReadyAudio.length > 0) {
+      throw new Error(
+        `${songsWithoutReadyAudio.length} song(s) do not have a verified default audio file. Nothing was published.`,
+      );
+    }
+
+    const songsMissingGenres = songs.filter(
+      (song) => song.genres.length === 0,
+    );
+
+    if (songsMissingGenres.length > 0) {
+      throw new Error(
+        `${songsMissingGenres.length} song(s) need at least one genre. Nothing was published.`,
+      );
+    }
+
+    const songsMissingMoods = songs.filter(
+      (song) => song.moods.length === 0,
+    );
+
+    if (songsMissingMoods.length > 0) {
+      throw new Error(
+        `${songsMissingMoods.length} song(s) need at least one mood. Nothing was published.`,
+      );
+    }
+
+    const publishedAt = new Date();
+
+    const result = await tx.song.updateMany({
+      where: {
+        id: { in: uniqueSongIds },
+        source: SongSource.ADMIN_UPLOAD,
+        status: SongStatus.DRAFT,
+      },
+      data: {
+        status: SongStatus.APPROVED,
+        publishedAt,
+      },
+    });
+
+    if (result.count !== uniqueSongIds.length) {
+      throw new Error("The batch could not be published completely.");
+    }
+
+    return {
+      published: true,
+      publishedCount: result.count,
+      songIds: uniqueSongIds,
+      publishedAt,
     };
   });
 }

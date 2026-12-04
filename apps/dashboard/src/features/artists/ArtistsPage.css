@@ -394,12 +394,21 @@
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 170px;
+  width: 160px;
+  height: 160px;
+  min-height: 160px;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
   border: 1px dashed #3b5662;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #0d1922;
   cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.artist-photo-picker:hover {
+  border-color: #35c9bc;
+  background: #10232b;
 }
 
 .artist-photo-picker input {
@@ -410,18 +419,26 @@
 }
 
 .artist-photo-picker img {
+  display: block;
   width: 100%;
-  height: 190px;
+  height: 100%;
   object-fit: cover;
+  object-position: center 25%;
+  border-radius: inherit;
 }
 
 .artist-photo-placeholder {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 20px;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 12px;
   color: #35c9bc;
+  text-align: center;
 }
 
 .artist-photo-placeholder span {

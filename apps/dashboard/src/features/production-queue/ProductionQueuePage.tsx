@@ -29,7 +29,13 @@ type FlowRequest = {
   source?: "USER" | "ADMIN";
   requestedTitle: string;
   requestedArtist: string;
-  youtubeUrl: string;
+  youtubeUrl: string | null;
+  song?: {
+    id: string;
+    title: string;
+    durationSeconds: number | null;
+    artists: { artist: { name: string } }[];
+  } | null;
   startSeconds: number | null;
   endSeconds: number | null;
   category: "GLOBAL" | "NEPALI" | "HINDI";
@@ -603,19 +609,46 @@ export default function ProductionQueuePage() {
                 </div>
               </div>
 
-              <div className="flow-detail-section">
-                <h4>Source video</h4>
+              {selected.song && (
+                <div className="flow-detail-section">
+                  <h4>Catalogue song</h4>
+                  <div className="flow-detail-grid">
+                    <div>
+                      <span>Song title</span>
+                      <strong>{selected.song.title}</strong>
+                    </div>
+                    <div>
+                      <span>Artist</span>
+                      <strong>
+                        {selected.song.artists
+                          .map((credit) => credit.artist.name)
+                          .join(", ") || selected.requestedArtist}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Duration</span>
+                      <strong>
+                        {formatTimestamp(selected.song.durationSeconds)}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              )}
 
-                <a
-                  className="flow-youtube-link"
-                  href={selected.youtubeUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <ExternalLink size={15} />
-                  Open YouTube link
-                </a>
-              </div>
+              {selected.youtubeUrl && (
+                <div className="flow-detail-section">
+                  <h4>Source video</h4>
+                  <a
+                    className="flow-youtube-link"
+                    href={selected.youtubeUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <ExternalLink size={15} />
+                    Open YouTube link
+                  </a>
+                </div>
+              )}
 
               {selected.message && (
                 <div className="flow-detail-section">

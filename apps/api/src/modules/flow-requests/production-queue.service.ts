@@ -58,6 +58,17 @@ export async function getProductionQueue(input: QueueListInput) {
         flow: {
           select: { id: true, title: true, status: true },
         },
+        song: {
+          select: {
+            id: true,
+            title: true,
+            durationSeconds: true,
+            artists: {
+              orderBy: { position: "asc" },
+              select: { artist: { select: { name: true } } },
+            },
+          },
+        },
       },
       orderBy: [
         { createdAt: "asc" },
@@ -131,6 +142,17 @@ async function getRequestWithRelations(id: string) {
       flow: {
         select: { id: true, title: true, status: true },
       },
+      song: {
+        select: {
+          id: true,
+          title: true,
+          durationSeconds: true,
+          artists: {
+            orderBy: { position: "asc" },
+            select: { artist: { select: { name: true } } },
+          },
+        },
+      },
     },
   });
 }
@@ -147,6 +169,7 @@ export async function updateProductionStatus(
         status: true,
         productionStatus: true,
         requestedTitle: true,
+        songId: true,
         category: true,
         startSeconds: true,
         endSeconds: true,
@@ -199,6 +222,7 @@ export async function updateProductionStatus(
           data: {
             title: current.requestedTitle,
             category: current.category,
+            songId: current.songId,
             flowRequestId: requestId,
             startSeconds: current.startSeconds,
             endSeconds: current.endSeconds,

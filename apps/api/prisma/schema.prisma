@@ -194,9 +194,10 @@ model Song {
   genres  Genre[]      @relation("SongGenres")
   moods   Mood[]       @relation("SongMoods")
 
-  audioAssets AudioAsset[]
-  submissions SongSubmission[]
-  flows       Flow[]
+  audioAssets  AudioAsset[]
+  submissions  SongSubmission[]
+  flows        Flow[]
+  flowRequests FlowRequest[]
 
   // Song requests fulfilled by this song
   fulfilledRequests SongRequest[] @relation("FulfilledSongRequests")
@@ -442,7 +443,10 @@ model FlowRequest {
 
   requestedTitle  String
   requestedArtist String?
-  youtubeUrl      String
+  youtubeUrl      String?
+
+  songId String?
+  song   Song?   @relation(fields: [songId], references: [id], onDelete: SetNull)
 
   startSeconds Int?
   endSeconds   Int?
@@ -469,6 +473,7 @@ model FlowRequest {
   @@index([status, createdAt])
   @@index([productionStatus, createdAt])
   @@index([reviewedByAdminId])
+  @@index([songId])
   @@index([category, createdAt])
 }
 

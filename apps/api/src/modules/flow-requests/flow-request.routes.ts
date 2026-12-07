@@ -10,6 +10,8 @@ import {
   showFlowRequest,
   reviewFlowRequestByAdmin,
   createFlowRequestByAdmin,
+  listAvailableFlowSongsByAdmin,
+  createFlowRequestFromSongByAdmin,
 } from "./flow-request.controller.js";
 
 import {
@@ -38,6 +40,12 @@ router.patch("/:id/production-status", requireAdmin, changeProductionStatus);
 
 // Admin request creation and review routes
 router.post("/admin-create", requireAdmin, createFlowRequestByAdmin);
+router.get("/available-songs", requireAdmin, listAvailableFlowSongsByAdmin);
+router.post(
+  "/admin-create-from-song",
+  requireAdmin,
+  createFlowRequestFromSongByAdmin,
+);
 router.get("/", requireAdmin, listFlowRequests);
 router.get("/:id", requireAdmin, showFlowRequest);
 router.patch("/:id/review", requireAdmin, reviewFlowRequestByAdmin);

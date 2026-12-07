@@ -36,7 +36,13 @@ type FlowRequest = {
   source?: "USER" | "ADMIN";
   requestedTitle: string;
   requestedArtist: string;
-  youtubeUrl: string;
+  youtubeUrl: string | null;
+  song?: {
+    id: string;
+    title: string;
+    durationSeconds: number | null;
+    artists: { artist: { name: string } }[];
+  } | null;
   startSeconds: number | null;
   endSeconds: number | null;
   category: "GLOBAL" | "NEPALI" | "HINDI";
@@ -59,6 +65,13 @@ type FlowRequest = {
     title: string;
     status: string;
   } | null;
+};
+
+type AvailableFlowSong = {
+  id: string;
+  title: string;
+  durationSeconds: number | null;
+  artists: { artist: { name: string } }[];
 };
 
 type Pagination = {
@@ -138,6 +151,15 @@ export default function FlowRequestsPage() {
   const [createCategory, setCreateCategory] = useState<"GLOBAL" | "NEPALI" | "HINDI">("GLOBAL");
   const [createMessage, setCreateMessage] = useState("");
 
+  const [songCreateOpen, setSongCreateOpen] = useState(false);
+  const [availableSongs, setAvailableSongs] = useState<AvailableFlowSong[]>([]);
+  const [songSearch, setSongSearch] = useState("");
+  const [selectedSongId, setSelectedSongId] = useState("");
+  const [songCategory, setSongCategory] =
+    useState<"GLOBAL" | "NEPALI" | "HINDI">("GLOBAL");
+  const [loadingSongs, setLoadingSongs] = useState(false);
+  const [creatingSongRequest, setCreatingSongRequest] = useState(false);
+  const [songCreateError, setSongCreateError] = useState("");
 
   const loadRequests = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -360,6 +382,81 @@ export default function FlowRequestsPage() {
     }
   }
 
+  async function loadAvailableSongs(search = songSearch) {
+    setLoadingSongs(true);
+    setSongCreateError("");
+
+    try {
+      const query = search.trim()
+        ? `?search=${encodeURIComponent(search.trim())}`
+        : "";
+
+      const response = await apiRequest<AvailableFlowSong[]>(
+        `/api/v1/flow-requests/available-songs${query}`,
+      );
+
+      setAvailableSongs(response.data);
+      setSelectedSongId((current) =>
+        response.data.some((song) => song.id === current)
+          ? current
+          : response.data[0]?.id ?? "",
+      );
+    } catch (err) {
+      setSongCreateError(
+        err instanceof Error ? err.message : "Unable to load available songs.",
+      );
+    } finally {
+      setLoadingSongs(false);
+    }
+  }
+
+  async function createRequestFromSong(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    if (creatingSongRequest || !selectedSongId) return;
+
+    setCreatingSongRequest(true);
+    setSongCreateError("");
+
+    try {
+      const response = await apiRequest<FlowRequest>(
+        "/api/v1/flow-requests/admin-create-from-song",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            songId: selectedSongId,
+            category: songCategory,
+          }),
+        },
+      );
+
+      setSongCreateOpen(false);
+      setNotice(
+        response.message ||
+          "Catalogue song added to the Production Queue.",
+      );
+
+      setSongSearch("");
+      setAvailableSongs([]);
+      setSelectedSongId("");
+      setSongCategory("GLOBAL");
+      setStatus("ALL");
+      setPage(1);
+
+      await loadRequests();
+    } catch (err) {
+      setSongCreateError(
+        err instanceof Error
+          ? err.message
+          : "Unable to add this song to the queue.",
+      );
+    } finally {
+      setCreatingSongRequest(false);
+    }
+  }
+
   const pagination = result?.pagination;
 
   return (
@@ -383,6 +480,20 @@ export default function FlowRequestsPage() {
         </div>
 
         <div className="flow-requests-toolbar-actions">
+          <button
+            className="flow-create-button"
+            onClick={() => {
+              setSongCreateError("");
+              setSongSearch("");
+              setSelectedSongId("");
+              setSongCreateOpen(true);
+              void loadAvailableSongs("");
+            }}
+          >
+            <Plus size={16} />
+            Add Existing Song
+          </button>
+
           <button
             className="flow-create-button"
             onClick={() => {
@@ -544,6 +655,148 @@ export default function FlowRequestsPage() {
         </div>
       )}
 
+
+      {songCreateOpen && (
+        <div className="flow-create-backdrop">
+          <section
+            className="flow-create-modal"
+            aria-label="Add catalogue song to Flow queue"
+          >
+            <header className="flow-create-header">
+              <div>
+                <span className="flow-detail-eyebrow">CATALOGUE SONG</span>
+                <h3>Add Existing Song</h3>
+              </div>
+
+              <button
+                className="flow-detail-close"
+                onClick={() => setSongCreateOpen(false)}
+                disabled={creatingSongRequest}
+                aria-label="Close song picker"
+              >
+                <X size={19} />
+              </button>
+            </header>
+
+            <form
+              onSubmit={createRequestFromSong}
+              className="flow-create-form"
+            >
+              <p className="flow-create-description">
+                Choose an approved catalogue song with a ready default audio
+                file. It will be approved and added directly to the
+                Production Queue.
+              </p>
+
+              <label>
+                Search songs
+                <input
+                  value={songSearch}
+                  onChange={(event) => setSongSearch(event.target.value)}
+                  maxLength={160}
+                  placeholder="Search by song title or artist"
+                />
+              </label>
+
+              <button
+                type="button"
+                className="flow-create-cancel"
+                onClick={() => void loadAvailableSongs()}
+                disabled={loadingSongs}
+              >
+                {loadingSongs ? (
+                  <LoaderCircle size={15} className="flow-spin" />
+                ) : (
+                  <RefreshCw size={15} />
+                )}
+                Search catalogue
+              </button>
+
+              <label>
+                Available songs
+                <select
+                  size={7}
+                  value={selectedSongId}
+                  onChange={(event) => setSelectedSongId(event.target.value)}
+                  required
+                  disabled={loadingSongs || availableSongs.length === 0}
+                >
+                  {availableSongs.map((song) => {
+                    const artists = song.artists
+                      .map((credit) => credit.artist.name)
+                      .join(", ");
+
+                    return (
+                      <option key={song.id} value={song.id}>
+                        {song.title} — {artists || "Unknown artist"} (
+                        {formatTimestamp(song.durationSeconds)})
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+
+              {!loadingSongs && availableSongs.length === 0 && (
+                <p className="flow-create-description">
+                  No eligible songs found. Songs must be approved and have
+                  a ready default audio file.
+                </p>
+              )}
+
+              <label>
+                Category
+                <select
+                  value={songCategory}
+                  onChange={(event) =>
+                    setSongCategory(
+                      event.target.value as "GLOBAL" | "NEPALI" | "HINDI",
+                    )
+                  }
+                >
+                  <option value="GLOBAL">Global</option>
+                  <option value="NEPALI">Nepali</option>
+                  <option value="HINDI">Hindi</option>
+                </select>
+              </label>
+
+              {songCreateError && (
+                <div className="flow-review-error" role="alert">
+                  <AlertCircle size={16} />
+                  {songCreateError}
+                </div>
+              )}
+
+              <div className="flow-create-actions">
+                <button
+                  type="button"
+                  className="flow-create-cancel"
+                  onClick={() => setSongCreateOpen(false)}
+                  disabled={creatingSongRequest}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="flow-create-submit"
+                  disabled={
+                    creatingSongRequest ||
+                    loadingSongs ||
+                    !selectedSongId
+                  }
+                >
+                  {creatingSongRequest ? (
+                    <LoaderCircle size={16} className="flow-spin" />
+                  ) : (
+                    <Check size={16} />
+                  )}
+                  Add to Production Queue
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
 
       {createOpen && (
         <div className="flow-create-backdrop">
@@ -761,18 +1014,46 @@ export default function FlowRequestsPage() {
                   </div>
                 </div>
 
-                <div className="flow-detail-section">
-                  <h4>YouTube source</h4>
-                  <a
-                    className="flow-youtube-link"
-                    href={selected.youtubeUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Open YouTube video
-                    <ExternalLink size={15} />
-                  </a>
-                </div>
+                {selected.song && (
+                  <div className="flow-detail-section">
+                    <h4>Catalogue song</h4>
+                    <div className="flow-detail-grid">
+                      <div>
+                        <span>Song title</span>
+                        <strong>{selected.song.title}</strong>
+                      </div>
+                      <div>
+                        <span>Artist</span>
+                        <strong>
+                          {selected.song.artists
+                            .map((credit) => credit.artist.name)
+                            .join(", ") || selected.requestedArtist}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Duration</span>
+                        <strong>
+                          {formatTimestamp(selected.song.durationSeconds)}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {selected.youtubeUrl && (
+                  <div className="flow-detail-section">
+                    <h4>YouTube source</h4>
+                    <a
+                      className="flow-youtube-link"
+                      href={selected.youtubeUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Open YouTube video
+                      <ExternalLink size={15} />
+                    </a>
+                  </div>
+                )}
 
                 {selected.message && (
                   <div className="flow-detail-section">

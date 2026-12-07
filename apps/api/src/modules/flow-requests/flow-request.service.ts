@@ -54,6 +54,17 @@ export async function getFlowRequests(input: ListInput) {
         flow: {
           select: { id: true, title: true, status: true },
         },
+        song: {
+          select: {
+            id: true,
+            title: true,
+            durationSeconds: true,
+            artists: {
+              orderBy: { position: "asc" },
+              select: { artist: { select: { name: true } } },
+            },
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
       skip: (input.page - 1) * input.limit,
@@ -113,6 +124,17 @@ export async function getUserFlowRequests(
         updatedAt: true,
         flow: {
           select: { id: true, title: true, status: true },
+        },
+        song: {
+          select: {
+            id: true,
+            title: true,
+            durationSeconds: true,
+            artists: {
+              orderBy: { position: "asc" },
+              select: { artist: { select: { name: true } } },
+            },
+          },
         },
       },
       orderBy: { createdAt: "desc" },
@@ -202,5 +224,109 @@ export async function createAdminFlowRequest(input: {
       reviewedByAdminId: input.adminId,
       reviewedAt: new Date(),
     },
+  });
+}
+
+
+export async function listAvailableSongsForFlow(search?: string) {
+  return prisma.song.findMany({
+    where: {
+      status: "APPROVED",
+      audioAssets: {
+        some: {
+          status: "READY",
+          isDefault: true,
+        },
+      },
+      ...(search
+        ? {
+            OR: [
+              { title: { contains: search, mode: "insensitive" } },
+              {
+                artists: {
+                  some: {
+                    artist: {
+                      name: { contains: search, mode: "insensitive" },
+                    },
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    },
+    select: {
+      id: true,
+      title: true,
+      durationSeconds: true,
+      artists: {
+        orderBy: { position: "asc" },
+        select: { artist: { select: { name: true } } },
+      },
+    },
+    orderBy: { title: "asc" },
+    take: 50,
+  });
+}
+
+export async function createAdminFlowRequestFromSong(input: {
+  adminId: string;
+  songId: string;
+  category: "GLOBAL" | "NEPALI" | "HINDI";
+}) {
+  return prisma.$transaction(async (tx) => {
+    const song = await tx.song.findFirst({
+      where: {
+        id: input.songId,
+        status: "APPROVED",
+        audioAssets: {
+          some: {
+            status: "READY",
+            isDefault: true,
+          },
+        },
+      },
+      select: {
+        id: true,
+        title: true,
+        artists: {
+          orderBy: { position: "asc" },
+          select: { artist: { select: { name: true } } },
+        },
+      },
+    });
+
+    if (!song) {
+      throw new Error(
+        "This song is not eligible. Select an approved song with a default ready audio file.",
+      );
+    }
+
+    const artistNames = song.artists.map((credit) => credit.artist.name);
+
+    return tx.flowRequest.create({
+      data: {
+        requesterUserId: null,
+        source: "ADMIN",
+        requestedTitle: song.title,
+        requestedArtist: artistNames.join(", ") || null,
+        youtubeUrl: null,
+        songId: song.id,
+        category: input.category as FlowCategory,
+        status: FlowRequestStatus.APPROVED,
+        productionStatus: FlowProductionStatus.QUEUED,
+        reviewedByAdminId: input.adminId,
+        reviewedAt: new Date(),
+      },
+      include: {
+        song: {
+          select: {
+            id: true,
+            title: true,
+            durationSeconds: true,
+          },
+        },
+      },
+    });
   });
 }

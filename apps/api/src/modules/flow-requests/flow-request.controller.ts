@@ -8,6 +8,8 @@ import {
   getUserFlowRequests,
   reviewFlowRequest,
   createAdminFlowRequest,
+  listAvailableSongsForFlow,
+  createAdminFlowRequestFromSong,
 } from "./flow-request.service.js";
 
 import {
@@ -246,6 +248,86 @@ export async function createFlowRequestByAdmin(
     return res.status(500).json({
       success: false,
       message: "Unable to create admin Flow request.",
+    });
+  }
+}
+
+
+export async function listAvailableFlowSongsByAdmin(
+  req: AdminRequest,
+  res: Response,
+) {
+  const search =
+    typeof req.query.search === "string"
+      ? req.query.search.trim().slice(0, 160)
+      : "";
+
+  try {
+    const songs = await listAvailableSongsForFlow(search || undefined);
+
+    return res.status(200).json({
+      success: true,
+      data: songs,
+    });
+  } catch (error) {
+    console.error("Failed to list eligible Flow songs:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve eligible catalogue songs.",
+    });
+  }
+}
+
+export async function createFlowRequestFromSongByAdmin(
+  req: AdminRequest,
+  res: Response,
+) {
+  if (!req.admin) {
+    return res.status(401).json({
+      success: false,
+      message: "Admin authentication required.",
+    });
+  }
+
+  const { adminCreateFlowFromSongSchema } = await import(
+    "./admin-create-flow-from-song.schema.js"
+  );
+
+  const parsed = adminCreateFlowFromSongSchema.safeParse(req.body);
+
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid catalogue song Flow details.",
+      errors: parsed.error.flatten().fieldErrors,
+    });
+  }
+
+  try {
+    const request = await createAdminFlowRequestFromSong({
+      adminId: req.admin.id,
+      ...parsed.data,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Catalogue song added to the Production Queue.",
+      data: request,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unable to create Flow request.";
+
+    if (message.includes("not eligible")) {
+      return res.status(400).json({ success: false, message });
+    }
+
+    console.error("Catalogue song Flow creation failed:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to create catalogue song Flow request.",
     });
   }
 }

@@ -5,6 +5,7 @@ import helmet from "helmet";
 
 import healthRoutes from "./routes/health.routes.js";
 import artistRoutes from "./modules/artists/artist.routes.js";
+import verseHanaCatalogueRoutes from "./modules/versehana-catalogue/versehana-catalogue.routes.js";
 import authRoutes from "./modules/auth/auth.routes.js";
 import songRequestRoutes from "./modules/song-requests/song-request.routes.js";
 import flowRequestRoutes from "./modules/flow-requests/flow-request.routes.js";
@@ -30,6 +31,7 @@ app.get("/", (_req, res) => {
 
 app.use("/api/v1/health", healthRoutes);
 app.use("/api/v1/artists", artistRoutes);
+app.use("/api/v1/versehana-catalogue", verseHanaCatalogueRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/song-requests", songRequestRoutes);
 app.use("/api/v1/flow-requests", flowRequestRoutes);

@@ -9,6 +9,7 @@ import {
 
 import { prisma } from "../../lib/prisma.js";
 import { env } from "../../config/env.js";
+import { VERSEHANA_MOOD_SLUGS } from "../../config/versehana-catalogue.constants.js";
 
 import {
   createB2UploadUrl,
@@ -36,17 +37,6 @@ const VERSEHANA_GENRE_SLUGS = [
   "lo-fi",
   "metal",
   "indie",
-] as const;
-
-const VERSEHANA_MOOD_SLUGS = [
-  "happy",
-  "calm",
-  "rain",
-  "night",
-  "love",
-  "focus",
-  "party",
-  "sad",
 ] as const;
 
 function createSlugBase(title: string) {

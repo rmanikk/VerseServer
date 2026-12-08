@@ -1,4 +1,5 @@
 import { prisma } from "../../lib/prisma.js";
+import { VERSEHANA_MOOD_SLUGS } from "../../config/versehana-catalogue.constants.js";
 import { createB2DownloadUrl } from "../../services/b2-storage.service.js";
 
 const IMAGE_CONTENT_TYPES: Record<string, string> = {
@@ -35,6 +36,9 @@ async function createArtistImageUrl(objectKey: string | null) {
 
 export async function getVerseHanaMoods() {
   const moods = await prisma.mood.findMany({
+    where: {
+      slug: { in: [...VERSEHANA_MOOD_SLUGS] },
+    },
     select: {
       id: true,
       name: true,
@@ -82,6 +86,10 @@ export async function getVerseHanaMoods() {
 }
 
 export async function getVerseHanaMoodArtists(slug: string) {
+  if (!(VERSEHANA_MOOD_SLUGS as readonly string[]).includes(slug)) {
+    return null;
+  }
+
   const mood = await prisma.mood.findUnique({
     where: {
       slug,

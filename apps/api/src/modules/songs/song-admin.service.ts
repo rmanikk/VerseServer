@@ -13,6 +13,7 @@ import { VERSEHANA_MOOD_SLUGS } from "../../config/versehana-catalogue.constants
 
 import {
   createB2UploadUrl,
+  createB2DownloadUrl,
   getB2ObjectMetadata,
   deleteB2Object,
 } from "../../services/b2-storage.service.js";
@@ -21,10 +22,25 @@ import type {
   CreateAdminSongInput,
   CreateAdminSongUploadInput,
   UpdateAdminSongInput,
+  CreateAdminSongCoverUploadInput,
+  ConfirmAdminSongCoverUploadInput,
 } from "./song-admin.schema.js";
 
 const MAX_AUDIO_SIZE = 100 * 1024 * 1024;
 const AUDIO_CONTENT_TYPE = "audio/mpeg";
+
+const MAX_COVER_SIZE = 2 * 1024 * 1024;
+const COVER_CONTENT_TYPE = "image/webp";
+
+async function createSongCoverUrl(objectKey: string | null) {
+  if (!objectKey) return null;
+
+  return createB2DownloadUrl({
+    objectKey,
+    contentType: COVER_CONTENT_TYPE,
+    expiresInSeconds: 300,
+  });
+}
 
 const VERSEHANA_GENRE_SLUGS = [
   "electronic",
@@ -159,6 +175,7 @@ export async function listAdminSongs(input?: {
         title: true,
         slug: true,
         description: true,
+        coverImageKey: true,
         status: true,
         source: true,
         durationSeconds: true,
@@ -205,13 +222,20 @@ export async function listAdminSongs(input?: {
   ]);
 
   return {
-    songs: songs.map((song) => ({
-      ...song,
-      audioAssets: song.audioAssets.map((asset) => ({
-        ...asset,
-        fileSizeBytes: asset.fileSizeBytes.toString(),
-      })),
-    })),
+    songs: await Promise.all(
+      songs.map(async (song) => {
+        const { coverImageKey, ...songData } = song;
+
+        return {
+          ...songData,
+          coverImageUrl: await createSongCoverUrl(coverImageKey),
+          audioAssets: song.audioAssets.map((asset) => ({
+            ...asset,
+            fileSizeBytes: asset.fileSizeBytes.toString(),
+          })),
+        };
+      }),
+    ),
     pagination: {
       page,
       limit,
@@ -943,4 +967,123 @@ export async function permanentlyDeleteAdminSong(songId: string) {
     title: song.title,
     deleted: true,
   };
+}
+
+export async function createAdminSongCoverUpload(
+  input: CreateAdminSongCoverUploadInput,
+) {
+  if (input.contentType !== COVER_CONTENT_TYPE) {
+    throw new Error("Song covers must be uploaded as WebP.");
+  }
+
+  if (input.fileSizeBytes > MAX_COVER_SIZE) {
+    throw new Error("Cover image cannot exceed 2 MB.");
+  }
+
+  const song = await prisma.song.findUnique({
+    where: { id: input.songId },
+    select: { id: true, status: true },
+  });
+
+  if (!song) throw new Error("Song not found.");
+  if (song.status === SongStatus.ARCHIVED) {
+    throw new Error("Cannot add a cover to an archived song.");
+  }
+
+  const objectKey = `songs/covers/${song.id}/${randomUUID()}.webp`;
+
+  const uploadUrl = await createB2UploadUrl({
+    objectKey,
+    contentType: COVER_CONTENT_TYPE,
+    contentLengthBytes: input.fileSizeBytes,
+    expiresInSeconds: 300,
+  });
+
+  return {
+    objectKey,
+    uploadUrl,
+    expiresInSeconds: 300,
+    requiredHeaders: {
+      "Content-Type": COVER_CONTENT_TYPE,
+      "Content-Length": String(input.fileSizeBytes),
+    },
+  };
+}
+
+export async function confirmAdminSongCoverUpload(
+  input: ConfirmAdminSongCoverUploadInput,
+) {
+  if (input.fileSizeBytes > MAX_COVER_SIZE) {
+    throw new Error("Cover image cannot exceed 2 MB.");
+  }
+
+  const expectedPrefix = `songs/covers/${input.songId}/`;
+
+  if (
+    !input.objectKey.startsWith(expectedPrefix) ||
+    !input.objectKey.endsWith(".webp")
+  ) {
+    throw new Error("Invalid song cover storage key.");
+  }
+
+  const song = await prisma.song.findUnique({
+    where: { id: input.songId },
+    select: { id: true, status: true, coverImageKey: true },
+  });
+
+  if (!song) throw new Error("Song not found.");
+  if (song.status === SongStatus.ARCHIVED) {
+    throw new Error("Cannot add a cover to an archived song.");
+  }
+
+  const metadata = await getB2ObjectMetadata(input.objectKey);
+
+  if (!metadata) {
+    throw new Error("Uploaded song cover was not found in storage.");
+  }
+  if (metadata.contentType?.toLowerCase() !== COVER_CONTENT_TYPE) {
+    throw new Error("Uploaded song cover must be WebP.");
+  }
+  if (metadata.contentLength !== input.fileSizeBytes) {
+    throw new Error("Uploaded song cover size does not match.");
+  }
+
+  const previousKey = song.coverImageKey;
+
+  await prisma.song.update({
+    where: { id: song.id },
+    data: { coverImageKey: input.objectKey },
+  });
+
+  if (previousKey && previousKey !== input.objectKey) {
+    await deleteB2Object(previousKey);
+  }
+
+  return {
+    songId: song.id,
+    coverImageUrl: await createSongCoverUrl(input.objectKey),
+  };
+}
+
+export async function removeAdminSongCover(songId: string) {
+  const song = await prisma.song.findUnique({
+    where: { id: songId },
+    select: { id: true, status: true, coverImageKey: true },
+  });
+
+  if (!song) throw new Error("Song not found.");
+  if (song.status === SongStatus.ARCHIVED) {
+    throw new Error("Cannot change the cover of an archived song.");
+  }
+
+  await prisma.song.update({
+    where: { id: song.id },
+    data: { coverImageKey: null },
+  });
+
+  if (song.coverImageKey) {
+    await deleteB2Object(song.coverImageKey);
+  }
+
+  return { songId: song.id, coverImageUrl: null };
 }

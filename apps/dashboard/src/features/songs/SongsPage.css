@@ -1078,3 +1078,116 @@
   accent-color: #35c9bc;
   cursor: pointer;
 }
+
+/* Song cover artwork */
+.song-cover-image {
+  display: block;
+  flex: 0 0 37px;
+  width: 37px;
+  height: 37px;
+  object-fit: cover;
+  border: 1px solid rgba(53, 201, 188, 0.2);
+  border-radius: 8px;
+}
+
+.songs-cover-editor {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  padding: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+}
+
+.songs-cover-preview {
+  display: grid;
+  flex: 0 0 124px;
+  width: 124px;
+  height: 124px;
+  place-items: center;
+  overflow: hidden;
+  color: #55d6c8;
+  background: rgba(53, 201, 188, 0.1);
+  border: 1px solid rgba(53, 201, 188, 0.2);
+  border-radius: 9px;
+}
+
+.songs-cover-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.songs-cover-controls {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.songs-cover-upload {
+  position: relative;
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 9px;
+  overflow: hidden;
+  padding: 0 13px;
+  color: #d9f8f4;
+  background: rgba(53, 201, 188, 0.12);
+  border: 1px solid rgba(73, 213, 197, 0.3);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.songs-cover-upload:hover {
+  background: rgba(53, 201, 188, 0.2);
+}
+
+.songs-cover-upload strong {
+  max-width: 260px;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.songs-cover-upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.songs-cover-controls small {
+  max-width: 390px;
+  color: var(--muted, #91a0aa);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.songs-cover-remove {
+  padding: 0;
+  color: #f0a6a6;
+  background: transparent;
+  border: 0;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.songs-cover-remove:hover {
+  color: #ffc0c0;
+}
+
+@media (max-width: 600px) {
+  .songs-cover-editor {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

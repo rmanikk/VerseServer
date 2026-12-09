@@ -1,5 +1,16 @@
 
 import { prisma } from "../../lib/prisma.js";
+import { createB2DownloadUrl } from "../../services/b2-storage.service.js";
+
+async function createSongCoverUrl(objectKey: string | null) {
+  if (!objectKey) return null;
+
+  return createB2DownloadUrl({
+    objectKey,
+    contentType: "image/webp",
+    expiresInSeconds: 300,
+  });
+}
 
 const publicSongWhere = {
   status: "APPROVED" as const,
@@ -170,8 +181,18 @@ export async function getSongs(options: ListSongsOptions) {
     }),
   ]);
 
+  const songsWithCoverUrls = await Promise.all(
+    songs.map(async (song) => {
+      const { coverImageKey, ...songData } = song;
+      return {
+        ...songData,
+        coverImageUrl: await createSongCoverUrl(coverImageKey),
+      };
+    }),
+  );
+
   return {
-    songs,
+    songs: songsWithCoverUrls,
     pagination: {
       page,
       limit,
@@ -184,7 +205,7 @@ export async function getSongs(options: ListSongsOptions) {
 }
 
 export async function getSongBySlug(slug: string) {
-  return prisma.song.findFirst({
+  const song = await prisma.song.findFirst({
     where: {
       ...publicSongWhere,
       slug,
@@ -268,4 +289,12 @@ export async function getSongBySlug(slug: string) {
       },
     },
   });
+
+  if (!song) return null;
+
+  const { coverImageKey, ...songData } = song;
+  return {
+    ...songData,
+    coverImageUrl: await createSongCoverUrl(coverImageKey),
+  };
 }

@@ -69,6 +69,25 @@ export const createAdminSongUploadSchema = z
   })
   .strict();
 
+export const createAdminSongCoverUploadSchema = z
+  .object({
+    songId: z.string().trim().min(1).max(128),
+    contentType: z.literal("image/webp"),
+    fileSizeBytes: z.number().int().positive().max(
+      2 * 1024 * 1024,
+      "Cover image cannot exceed 2 MB.",
+    ),
+  })
+  .strict();
+
+export const confirmAdminSongCoverUploadSchema = z
+  .object({
+    songId: z.string().trim().min(1).max(128),
+    objectKey: z.string().trim().min(1).max(500),
+    fileSizeBytes: z.number().int().positive().max(2 * 1024 * 1024),
+  })
+  .strict();
+
 export const bulkPublishAdminSongsSchema = z
   .object({
     songIds: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
@@ -116,3 +135,10 @@ export type CreateAdminSongUploadInput = z.infer<
   typeof createAdminSongUploadSchema
 >;
 export type UpdateAdminSongInput = z.infer<typeof updateAdminSongSchema>;
+
+export type CreateAdminSongCoverUploadInput = z.infer<
+  typeof createAdminSongCoverUploadSchema
+>;
+export type ConfirmAdminSongCoverUploadInput = z.infer<
+  typeof confirmAdminSongCoverUploadSchema
+>;

@@ -42,6 +42,7 @@ type Song = {
   title: string;
   slug: string;
   description: string | null;
+  coverImageUrl: string | null;
   status: SongStatus;
   source: string;
   durationSeconds: number | null;
@@ -223,6 +224,8 @@ type SongForm = {
   genreIds: string[];
   moodIds: string[];
   audioFile: File | null;
+  coverFile: File | null;
+  removeCover: boolean;
 };
 
 const emptyForm: SongForm = {
@@ -236,6 +239,8 @@ const emptyForm: SongForm = {
   genreIds: [],
   moodIds: [],
   audioFile: null,
+  coverFile: null,
+  removeCover: false,
 };
 
 const statusLabels: Record<SongStatus, string> = {
@@ -264,6 +269,63 @@ function formatDate(value: string | null) {
   return new Date(value).toLocaleDateString();
 }
 
+async function convertCoverToWebP(file: File): Promise<File> {
+  const supportedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+  if (!supportedTypes.includes(file.type)) {
+    throw new Error("Choose a JPEG, PNG, or WebP image.");
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("The original cover image cannot exceed 10 MB.");
+  }
+
+  const bitmap = await createImageBitmap(file);
+
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 1200;
+
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not prepare the cover image.");
+
+    const side = Math.min(bitmap.width, bitmap.height);
+    const sourceX = (bitmap.width - side) / 2;
+    const sourceY = (bitmap.height - side) / 2;
+
+    context.drawImage(
+      bitmap,
+      sourceX,
+      sourceY,
+      side,
+      side,
+      0,
+      0,
+      1200,
+      1200,
+    );
+
+    for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/webp", quality),
+      );
+
+      if (blob && blob.size <= 2 * 1024 * 1024) {
+        const baseName = file.name.replace(/\.[^.]+$/, "") || "song-cover";
+        return new File([blob], `${baseName}.webp`, {
+          type: "image/webp",
+          lastModified: Date.now(),
+        });
+      }
+    }
+
+    throw new Error("Could not compress this image below 2 MB. Choose another image.");
+  } finally {
+    bitmap.close();
+  }
+}
+
 function getReadyAsset(song: Song) {
   return song.audioAssets.find(
     (asset) => asset.status === "READY" && asset.isDefault,
@@ -288,6 +350,8 @@ function toForm(song: Song): SongForm {
     genreIds: song.genres.map((genre) => genre.id),
     moodIds: song.moods.map((mood) => mood.id),
     audioFile: null,
+    coverFile: null,
+    removeCover: false,
   };
 }
 
@@ -311,6 +375,8 @@ export default function SongsPage() {
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [editingSong, setEditingSong] = useState<Song | null>(null);
   const [form, setForm] = useState<SongForm>(emptyForm);
+  const [pendingCreatedSongId, setPendingCreatedSongId] = useState<string | null>(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
   const [selectedDraftIds, setSelectedDraftIds] = useState<string[]>([]);
   const [publishingDrafts, setPublishingDrafts] = useState(false);
 
@@ -383,6 +449,22 @@ export default function SongsPage() {
     void loadMetadata();
   }, [loadMetadata]);
 
+  useEffect(() => {
+    if (!form.coverFile) {
+      setCoverPreviewUrl(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(form.coverFile);
+    setCoverPreviewUrl(objectUrl);
+
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [form.coverFile]);
+
+  const displayedCoverPreview =
+    coverPreviewUrl ||
+    (!form.removeCover ? editingSong?.coverImageUrl ?? null : null);
+
   const counts = useMemo(
     () => ({
       total: songs.length,
@@ -395,6 +477,7 @@ export default function SongsPage() {
 
   const openCreateForm = () => {
     setEditingSong(null);
+    setPendingCreatedSongId(null);
     setForm(emptyForm);
     setError("");
     setNotice("");
@@ -403,6 +486,7 @@ export default function SongsPage() {
 
   const openEditForm = (song: Song) => {
     setEditingSong(song);
+    setPendingCreatedSongId(null);
     setForm(toForm(song));
     setError("");
     setNotice("");
@@ -413,6 +497,7 @@ export default function SongsPage() {
     if (saving) return;
     setFormOpen(false);
     setEditingSong(null);
+    setPendingCreatedSongId(null);
     setForm(emptyForm);
   };
 
@@ -483,7 +568,56 @@ export default function SongsPage() {
       { method: "POST" },
     );
   };
-    const saveSong = async (event: React.FormEvent<HTMLFormElement>) => {
+    const uploadCover = async (songId: string, file: File) => {
+    const uploadResponse = await apiRequest<{
+      objectKey: string;
+      uploadUrl: string;
+      expiresInSeconds: number;
+      requiredHeaders: {
+        "Content-Type": string;
+        "Content-Length": string;
+      };
+    }>("/api/v1/songs/admin/cover-upload-urls", {
+      method: "POST",
+      body: JSON.stringify({
+        songId,
+        contentType: "image/webp",
+        fileSizeBytes: file.size,
+      }),
+    });
+
+    const upload = uploadResponse.data;
+
+    const storageResponse = await fetch(upload.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": upload.requiredHeaders["Content-Type"],
+      },
+      body: file,
+    });
+
+    if (!storageResponse.ok) {
+      throw new Error(
+        `Cover storage upload failed (${storageResponse.status}). The song was saved, but its cover was not updated.`,
+      );
+    }
+
+    const confirmation = await apiRequest<{
+      songId: string;
+      coverImageUrl: string;
+    }>("/api/v1/songs/admin/cover-confirm", {
+      method: "POST",
+      body: JSON.stringify({
+        songId,
+        objectKey: upload.objectKey,
+        fileSizeBytes: file.size,
+      }),
+    });
+
+    return confirmation.data;
+  };
+
+  const saveSong = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
     setNotice("");
@@ -498,7 +632,7 @@ export default function SongsPage() {
       return;
     }
 
-    if (!editingSong && !form.audioFile) {
+    if (!editingSong && !pendingCreatedSongId && !form.audioFile) {
       setError("Choose an MP3 file to upload.");
       return;
     }
@@ -538,11 +672,11 @@ export default function SongsPage() {
         moodIds: form.moodIds,
       };
 
-      let songId = editingSong?.id;
+      let songId = editingSong?.id ?? pendingCreatedSongId ?? undefined;
 
-      if (editingSong) {
+      if (songId) {
         await apiRequest(
-          `/api/v1/songs/admin/${encodeURIComponent(editingSong.id)}`,
+          `/api/v1/songs/admin/${encodeURIComponent(songId)}`,
           {
             method: "PATCH",
             body: JSON.stringify(payload),
@@ -557,19 +691,41 @@ export default function SongsPage() {
           },
         );
         songId = response.data.id;
+        setPendingCreatedSongId(songId);
       }
 
       if (form.audioFile && songId) {
         await uploadAudio(songId, form.audioFile);
+        setForm((current) => ({ ...current, audioFile: null }));
       }
+
+      if (form.coverFile && songId) {
+        await uploadCover(songId, form.coverFile);
+        setForm((current) => ({
+          ...current,
+          coverFile: null,
+          removeCover: false,
+        }));
+      } else if (form.removeCover && editingSong?.coverImageUrl && songId) {
+        await apiRequest(
+          `/api/v1/songs/admin/${encodeURIComponent(songId)}/cover`,
+          { method: "DELETE" },
+        );
+      }
+
+      const audioWasUploaded = Boolean(form.audioFile);
+      const coverWasChanged = Boolean(form.coverFile || form.removeCover);
 
       setFormOpen(false);
       setEditingSong(null);
+      setPendingCreatedSongId(null);
       setForm(emptyForm);
       setNotice(
-        form.audioFile
+        audioWasUploaded
           ? "Song saved and audio verified successfully."
-          : "Song details updated successfully.",
+          : coverWasChanged
+            ? "Song and cover artwork updated successfully."
+            : "Song details updated successfully.",
       );
       await loadSongs();
     } catch (err) {
@@ -876,9 +1032,17 @@ export default function SongsPage() {
                     </td>
                     <td>
                       <div className="song-title-cell">
-                        <div className="song-cover-placeholder">
-                          <Music2 size={17} />
-                        </div>
+                        {song.coverImageUrl ? (
+                          <img
+                            className="song-cover-image"
+                            src={song.coverImageUrl}
+                            alt=""
+                          />
+                        ) : (
+                          <div className="song-cover-placeholder">
+                            <Music2 size={17} />
+                          </div>
+                        )}
                         <div>
                           <strong>{song.title}</strong>
                           <span>{song.language || "Language not set"}</span>
@@ -1076,6 +1240,78 @@ export default function SongsPage() {
                     placeholder="Optional song description"
                   />
                 </label>
+
+                <div className="songs-field songs-field-full">
+                  <span>Cover artwork</span>
+                  <div className="songs-cover-editor">
+                    <div className="songs-cover-preview">
+                      {displayedCoverPreview ? (
+                        <img src={displayedCoverPreview} alt="Song cover preview" />
+                      ) : (
+                        <Music2 size={34} />
+                      )}
+                    </div>
+                    <div className="songs-cover-controls">
+                      <label className="songs-cover-upload">
+                        <Upload size={15} />
+                        <strong>
+                          {form.coverFile
+                            ? form.coverFile.name
+                            : displayedCoverPreview
+                              ? "Replace artwork"
+                              : "Choose artwork"}
+                        </strong>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          disabled={saving}
+                          onChange={async (event) => {
+                            const file = event.target.files?.[0];
+                            event.target.value = "";
+                            if (!file) return;
+
+                            try {
+                              const converted = await convertCoverToWebP(file);
+                              setForm((current) => ({
+                                ...current,
+                                coverFile: converted,
+                                removeCover: false,
+                              }));
+                              setError("");
+                            } catch (err) {
+                              setError(
+                                err instanceof Error
+                                  ? err.message
+                                  : "Could not process this cover image.",
+                              );
+                            }
+                          }}
+                        />
+                      </label>
+                      <small>
+                        Optional · JPEG, PNG, or WebP · Original up to 10 MB.
+                        Automatically cropped to a square and converted to WebP
+                        (1200 × 1200, up to 2 MB).
+                      </small>
+                      {(displayedCoverPreview || form.coverFile) && (
+                        <button
+                          type="button"
+                          className="songs-cover-remove"
+                          disabled={saving}
+                          onClick={() =>
+                            setForm((current) => ({
+                              ...current,
+                              coverFile: null,
+                              removeCover: Boolean(editingSong?.coverImageUrl),
+                            }))
+                          }
+                        >
+                          Remove artwork
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
 
                 <div className="songs-field songs-field-full">
                   <span>Artists * (first selected artist is primary)</span>

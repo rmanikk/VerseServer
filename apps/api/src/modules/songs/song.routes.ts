@@ -15,6 +15,9 @@ import {
   getAdminSongMetadataOptionsController,
   createAdminSongController,
   createAdminSongAudioUploadController,
+  createAdminSongCoverUploadController,
+  confirmAdminSongCoverUploadController,
+  removeAdminSongCoverController,
   confirmAdminSongAudioUploadController,
   confirmAdminSongAudioUploadAsDraftController,
   bulkPublishAdminSongsController,
@@ -41,6 +44,24 @@ router.post(
   "/admin/audio-upload-urls",
   requireAdmin,
   createAdminSongAudioUploadController,
+);
+
+router.post(
+  "/admin/cover-upload-urls",
+  requireAdmin,
+  createAdminSongCoverUploadController,
+);
+
+router.post(
+  "/admin/cover-confirm",
+  requireAdmin,
+  confirmAdminSongCoverUploadController,
+);
+
+router.delete(
+  "/admin/:songId/cover",
+  requireAdmin,
+  removeAdminSongCoverController,
 );
 
 router.post(

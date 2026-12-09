@@ -5,6 +5,8 @@ import { z } from "zod";
 import {
   createAdminSongSchema,
   createAdminSongUploadSchema,
+  createAdminSongCoverUploadSchema,
+  confirmAdminSongCoverUploadSchema,
   bulkPublishAdminSongsSchema,
   updateAdminSongSchema,
   adminSongIdSchema,
@@ -15,6 +17,9 @@ import {
   getAdminSongMetadataOptions,
   createAdminSong,
   createAdminSongAudioUpload,
+  createAdminSongCoverUpload,
+  confirmAdminSongCoverUpload,
+  removeAdminSongCover,
   confirmAdminSongAudioUpload,
   confirmAdminSongAudioUploadAsDraft,
   bulkPublishAdminSongs,
@@ -116,6 +121,65 @@ export async function createAdminSongAudioUploadController(
     return res.status(201).json({
       success: true,
       message: "Audio upload URL created successfully.",
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function createAdminSongCoverUploadController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const input = createAdminSongCoverUploadSchema.parse(req.body);
+    const result = await createAdminSongCoverUpload(input);
+
+    return res.status(201).json({
+      success: true,
+      message: "Song cover upload URL created successfully.",
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function confirmAdminSongCoverUploadController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const input = confirmAdminSongCoverUploadSchema.parse(req.body);
+    const result = await confirmAdminSongCoverUpload(input);
+
+    return res.status(200).json({
+      success: true,
+      message: "Song cover uploaded successfully.",
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function removeAdminSongCoverController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const params = adminSongIdSchema.parse({
+      songId: req.params.songId,
+    });
+    const result = await removeAdminSongCover(params.songId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Song cover removed successfully.",
       data: result,
     });
   } catch (error) {

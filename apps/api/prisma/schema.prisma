@@ -39,6 +39,16 @@ enum FlowProductionStatus {
   FAILED
 }
 
+enum FlowAiJobStatus {
+  PENDING
+  SUBMITTING
+  PROCESSING
+  DOWNLOADING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
 enum FlowStatus {
   DRAFT
   PUBLISHED
@@ -463,7 +473,8 @@ model FlowRequest {
   reviewedByAdminId String?
   reviewedByAdmin   Admin?  @relation("FlowRequestReviewer", fields: [reviewedByAdminId], references: [id], onDelete: SetNull)
 
-  flow Flow?
+  flow   Flow?
+  aiJobs FlowAiJob[]
 
   reviewedAt DateTime?
   createdAt  DateTime  @default(now())
@@ -475,6 +486,67 @@ model FlowRequest {
   @@index([reviewedByAdminId])
   @@index([songId])
   @@index([category, createdAt])
+}
+
+// ==========================================
+// VERSEFLOW AI PRODUCTION JOBS
+// ==========================================
+
+model FlowAiJob {
+  id String @id @default(cuid())
+
+  flowRequestId String
+  flowRequest   FlowRequest @relation(fields: [flowRequestId], references: [id], onDelete: Cascade)
+
+  // Revision attempts retain their own history.
+  parentJobId String?
+  parentJob   FlowAiJob?  @relation("FlowAiJobRevisions", fields: [parentJobId], references: [id], onDelete: SetNull)
+  revisions   FlowAiJob[] @relation("FlowAiJobRevisions")
+
+  attempt        Int     @default(1)
+  idempotencyKey String  @unique
+  verseAiJobId   String? @unique
+
+  status   FlowAiJobStatus @default(PENDING)
+  stage    String          @default("pending")
+  progress Int             @default(0)
+
+  // Snapshot of the original audio asset used for this attempt.
+  audioBucketName    String
+  audioObjectKey     String
+  audioFilename      String
+  audioContentType   String
+  audioFileSizeBytes BigInt
+
+  options Json
+
+  errorCode    String?
+  errorMessage String? @db.Text
+
+  // Worker lease and retry information.
+  workerId       String?
+  leaseExpiresAt DateTime?
+  retryCount     Int       @default(0)
+  nextRetryAt    DateTime?
+
+  // Generated video stored permanently in Flow B2.
+  videoObjectKey       String?
+  videoContentType     String?
+  videoFileSizeBytes   BigInt?
+  videoDurationSeconds Int?
+
+  submittedAt    DateTime?
+  lastPolledAt   DateTime?
+  completedAt    DateTime?
+  acknowledgedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([flowRequestId, attempt])
+  @@index([status, nextRetryAt])
+  @@index([leaseExpiresAt])
+  @@index([flowRequestId, createdAt])
 }
 
 // ==========================================

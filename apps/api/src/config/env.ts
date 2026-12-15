@@ -17,6 +17,11 @@ const envSchema = z.object({
     .string()
     .min(64, "VERSEHANA_SERVICE_SECRET must be at least 64 characters"),
 
+  // VerseAI service-to-service integration
+  VERSEAI_BASE_URL: z.string().url().default("http://127.0.0.1:8002"),
+  VERSEAI_SERVICE_TOKEN: z.string().default(""),
+  VERSEAI_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
+
   // Backblaze B2 storage (S3-compatible API)
   B2_ENDPOINT: z.string().url("B2_ENDPOINT must be a valid URL"),
   B2_REGION: z.string().min(1, "B2_REGION is required"),

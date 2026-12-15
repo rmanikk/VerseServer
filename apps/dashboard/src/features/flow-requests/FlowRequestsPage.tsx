@@ -23,6 +23,7 @@ type RequestStatus =
   | "COMPLETED";
 
 type ProductionStatus =
+  | "WAITING_FOR_SONG"
   | "QUEUED"
   | "IN_PRODUCTION"
   | "READY_FOR_REVIEW"
@@ -139,17 +140,7 @@ export default function FlowRequestsPage() {
   const [adminNotes, setAdminNotes] = useState("");
   const [responseMessage, setResponseMessage] = useState("");
 
-  const [createOpen, setCreateOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState("");
 
-  const [createTitle, setCreateTitle] = useState("");
-  const [createArtist, setCreateArtist] = useState("");
-  const [createYoutubeUrl, setCreateYoutubeUrl] = useState("");
-  const [createStart, setCreateStart] = useState("");
-  const [createEnd, setCreateEnd] = useState("");
-  const [createCategory, setCreateCategory] = useState<"GLOBAL" | "NEPALI" | "HINDI">("GLOBAL");
-  const [createMessage, setCreateMessage] = useState("");
 
   const [songCreateOpen, setSongCreateOpen] = useState(false);
   const [availableSongs, setAvailableSongs] = useState<AvailableFlowSong[]>([]);
@@ -160,6 +151,8 @@ export default function FlowRequestsPage() {
   const [loadingSongs, setLoadingSongs] = useState(false);
   const [creatingSongRequest, setCreatingSongRequest] = useState(false);
   const [songCreateError, setSongCreateError] = useState("");
+  const [songPickerMode, setSongPickerMode] = useState<"CREATE" | "ATTACH">("CREATE");
+  const [attachRequestId, setAttachRequestId] = useState("");
 
   const loadRequests = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -308,80 +301,6 @@ export default function FlowRequestsPage() {
   }
 
 
-  function parseTimestamp(value: string): number | undefined {
-    if (!value.trim()) return undefined;
-
-    const parts = value.trim().split(":");
-    if (parts.length > 2 || parts.some((part) => !/^\d+$/.test(part))) {
-      throw new Error("Use timestamps in seconds or MM:SS format.");
-    }
-
-    if (parts.length === 1) {
-      return Number(parts[0]);
-    }
-
-    return Number(parts[0]) * 60 + Number(parts[1]);
-  }
-
-  async function createAdminRequest(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (creating) return;
-
-    setCreateError("");
-
-    try {
-      const start = parseTimestamp(createStart);
-      const end = parseTimestamp(createEnd);
-
-      if ((start === undefined) !== (end === undefined)) {
-        throw new Error("Enter both timestamps or leave both blank.");
-      }
-
-      if (start !== undefined && end !== undefined && end <= start) {
-        throw new Error("End timestamp must be greater than start timestamp.");
-      }
-
-      setCreating(true);
-
-      const response = await apiRequest<FlowRequest>(
-        "/api/v1/flow-requests/admin-create",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            title: createTitle.trim(),
-            ...(createArtist.trim() ? { artist: createArtist.trim() } : {}),
-            youtubeUrl: createYoutubeUrl.trim(),
-            ...(start !== undefined ? { startSeconds: start, endSeconds: end } : {}),
-            category: createCategory,
-            ...(createMessage.trim() ? { message: createMessage.trim() } : {}),
-          }),
-        },
-      );
-
-      setCreateOpen(false);
-      setNotice(response.message || "Admin Flow created and added to Production Queue.");
-
-      setCreateTitle("");
-      setCreateArtist("");
-      setCreateYoutubeUrl("");
-      setCreateStart("");
-      setCreateEnd("");
-      setCreateCategory("GLOBAL");
-      setCreateMessage("");
-
-      setStatus("ALL");
-      setPage(1);
-
-      await loadRequests();
-    } catch (err) {
-      setCreateError(
-        err instanceof Error ? err.message : "Unable to create Flow request.",
-      );
-    } finally {
-      setCreating(false);
-    }
-  }
-
   async function loadAvailableSongs(search = songSearch) {
     setLoadingSongs(true);
     setSongCreateError("");
@@ -414,43 +333,49 @@ export default function FlowRequestsPage() {
     event: React.FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
-
     if (creatingSongRequest || !selectedSongId) return;
 
     setCreatingSongRequest(true);
     setSongCreateError("");
 
     try {
-      const response = await apiRequest<FlowRequest>(
-        "/api/v1/flow-requests/admin-create-from-song",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            songId: selectedSongId,
-            category: songCategory,
-          }),
-        },
-      );
+      const attaching = songPickerMode === "ATTACH";
+      const endpoint = attaching
+        ? `/api/v1/flow-requests/${encodeURIComponent(attachRequestId)}/attach-song`
+        : "/api/v1/flow-requests/admin-create-from-song";
+
+      const response = await apiRequest<FlowRequest>(endpoint, {
+        method: attaching ? "PATCH" : "POST",
+        body: JSON.stringify(
+          attaching
+            ? { songId: selectedSongId }
+            : { songId: selectedSongId, category: songCategory },
+        ),
+      });
 
       setSongCreateOpen(false);
       setNotice(
         response.message ||
-          "Catalogue song added to the Production Queue.",
+          (attaching
+            ? "Catalogue song linked. The request is now queued for production."
+            : "Flow created from the catalogue song and added to the Production Queue."),
       );
 
+      setSelected(response.data);
       setSongSearch("");
       setAvailableSongs([]);
       setSelectedSongId("");
+      setAttachRequestId("");
+      setSongPickerMode("CREATE");
       setSongCategory("GLOBAL");
       setStatus("ALL");
       setPage(1);
-
       await loadRequests();
     } catch (err) {
       setSongCreateError(
         err instanceof Error
           ? err.message
-          : "Unable to add this song to the queue.",
+          : "Unable to complete the catalogue song action.",
       );
     } finally {
       setCreatingSongRequest(false);
@@ -483,22 +408,13 @@ export default function FlowRequestsPage() {
           <button
             className="flow-create-button"
             onClick={() => {
+              setSongPickerMode("CREATE");
+              setAttachRequestId("");
               setSongCreateError("");
               setSongSearch("");
               setSelectedSongId("");
               setSongCreateOpen(true);
               void loadAvailableSongs("");
-            }}
-          >
-            <Plus size={16} />
-            Add Existing Song
-          </button>
-
-          <button
-            className="flow-create-button"
-            onClick={() => {
-              setCreateError("");
-              setCreateOpen(true);
             }}
           >
             <Plus size={16} />
@@ -665,7 +581,7 @@ export default function FlowRequestsPage() {
             <header className="flow-create-header">
               <div>
                 <span className="flow-detail-eyebrow">CATALOGUE SONG</span>
-                <h3>Add Existing Song</h3>
+                <h3>{songPickerMode === "ATTACH" ? "Attach Song" : "Create Flow"}</h3>
               </div>
 
               <button
@@ -683,9 +599,9 @@ export default function FlowRequestsPage() {
               className="flow-create-form"
             >
               <p className="flow-create-description">
-                Choose an approved catalogue song with a ready default audio
-                file. It will be approved and added directly to the
-                Production Queue.
+                {songPickerMode === "ATTACH"
+                  ? "Choose an approved catalogue song with a ready default audio file. It will be linked to this approved request; the catalogue song itself will remain unchanged."
+                  : "Choose an approved catalogue song with a ready default audio file. A new admin Flow request will be created and added directly to the Production Queue."}
               </p>
 
               <label>
@@ -743,6 +659,7 @@ export default function FlowRequestsPage() {
                 </p>
               )}
 
+              {songPickerMode === "CREATE" && (
               <label>
                 Category
                 <select
@@ -758,6 +675,7 @@ export default function FlowRequestsPage() {
                   <option value="HINDI">Hindi</option>
                 </select>
               </label>
+              )}
 
               {songCreateError && (
                 <div className="flow-review-error" role="alert">
@@ -790,143 +708,7 @@ export default function FlowRequestsPage() {
                   ) : (
                     <Check size={16} />
                   )}
-                  Add to Production Queue
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
-
-      {createOpen && (
-        <div className="flow-create-backdrop">
-          <section className="flow-create-modal" aria-label="Create Flow request">
-            <header className="flow-create-header">
-              <div>
-                <span className="flow-detail-eyebrow">ADMIN ACTION</span>
-                <h3>Create Flow</h3>
-              </div>
-              <button
-                className="flow-detail-close"
-                onClick={() => setCreateOpen(false)}
-                disabled={creating}
-                aria-label="Close create form"
-              >
-                <X size={19} />
-              </button>
-            </header>
-
-            <form onSubmit={createAdminRequest} className="flow-create-form">
-              <p className="flow-create-description">
-                Create an admin-originated request. It will be approved and queued
-                automatically, but production will not start until separately authorized.
-              </p>
-
-              <label>
-                Song title
-                <input
-                  value={createTitle}
-                  onChange={(e) => setCreateTitle(e.target.value)}
-                  maxLength={160}
-                  required
-                  placeholder="Enter song title"
-                />
-              </label>
-
-              <label>
-                Artist <span>Optional</span>
-                <input
-                  value={createArtist}
-                  onChange={(e) => setCreateArtist(e.target.value)}
-                  maxLength={120}
-                  placeholder="Artist name"
-                />
-              </label>
-
-              <label>
-                YouTube URL
-                <input
-                  type="url"
-                  value={createYoutubeUrl}
-                  onChange={(e) => setCreateYoutubeUrl(e.target.value)}
-                  required
-                  placeholder="https://www.youtube.com/watch?v=..."
-                />
-              </label>
-
-              <div className="flow-create-timestamp-grid">
-                <label>
-                  Start <span>Optional</span>
-                  <input
-                    value={createStart}
-                    onChange={(e) => setCreateStart(e.target.value)}
-                    placeholder="0 or 1:20"
-                  />
-                </label>
-
-                <label>
-                  End <span>Optional</span>
-                  <input
-                    value={createEnd}
-                    onChange={(e) => setCreateEnd(e.target.value)}
-                    placeholder="0 or 3:45"
-                  />
-                </label>
-              </div>
-
-              <label>
-                Category
-                <select
-                  value={createCategory}
-                  onChange={(e) =>
-                    setCreateCategory(e.target.value as "GLOBAL" | "NEPALI" | "HINDI")
-                  }
-                >
-                  <option value="GLOBAL">Global</option>
-                  <option value="NEPALI">Nepali</option>
-                  <option value="HINDI">Hindi</option>
-                </select>
-              </label>
-
-              <label>
-                Message <span>Optional</span>
-                <textarea
-                  value={createMessage}
-                  onChange={(e) => setCreateMessage(e.target.value)}
-                  maxLength={500}
-                  rows={3}
-                  placeholder="Internal context for this request..."
-                />
-              </label>
-
-              {createError && (
-                <div className="flow-review-error" role="alert">
-                  <AlertCircle size={16} />
-                  {createError}
-                </div>
-              )}
-
-              <div className="flow-create-actions">
-                <button
-                  type="button"
-                  className="flow-create-cancel"
-                  onClick={() => setCreateOpen(false)}
-                  disabled={creating}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="flow-create-submit"
-                  disabled={creating}
-                >
-                  {creating ? (
-                    <LoaderCircle size={16} className="flow-spin" />
-                  ) : (
-                    <Check size={16} />
-                  )}
-                  Create and queue
+                  {songPickerMode === "ATTACH" ? "Attach Song and Queue" : "Create Flow and Queue"}
                 </button>
               </div>
             </form>
@@ -987,6 +769,34 @@ export default function FlowRequestsPage() {
                   <StatusBadge status={selected.status} />
                   <span>Submitted {formatDate(selected.createdAt)}</span>
                 </div>
+
+                {selected.source === "USER" &&
+                  selected.status === "APPROVED" &&
+                  selected.productionStatus === "WAITING_FOR_SONG" &&
+                  !selected.song && (
+                    <div className="flow-detail-section">
+                      <h4>Song required</h4>
+                      <p className="flow-detail-message">
+                        This request is approved and waiting for an approved
+                        catalogue song with a ready default audio file.
+                      </p>
+                      <button
+                        className="flow-create-submit"
+                        onClick={() => {
+                          setSongPickerMode("ATTACH");
+                          setAttachRequestId(selected.id);
+                          setSongCreateError("");
+                          setSongSearch("");
+                          setSelectedSongId("");
+                          setSongCreateOpen(true);
+                          void loadAvailableSongs("");
+                        }}
+                      >
+                        <Check size={16} />
+                        Attach Song
+                      </button>
+                    </div>
+                  )}
 
                 <div className="flow-detail-section">
                   <h4>Request information</h4>
@@ -1125,7 +935,7 @@ export default function FlowRequestsPage() {
                         ) : (
                           <Check size={16} />
                         )}
-                        Approve and queue
+                        Approve and wait for song
                       </button>
                     </div>
                   </div>

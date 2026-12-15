@@ -32,6 +32,7 @@ enum FlowRequestStatus {
 }
 
 enum FlowProductionStatus {
+  WAITING_FOR_SONG
   QUEUED
   IN_PRODUCTION
   READY_FOR_REVIEW

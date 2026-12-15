@@ -9,9 +9,9 @@ import {
   listFlowRequests,
   showFlowRequest,
   reviewFlowRequestByAdmin,
-  createFlowRequestByAdmin,
   listAvailableFlowSongsByAdmin,
   createFlowRequestFromSongByAdmin,
+  attachApprovedSongToFlowRequestByAdmin,
 } from "./flow-request.controller.js";
 
 import {
@@ -39,7 +39,6 @@ router.get("/production-queue", requireAdmin, listProductionQueue);
 router.patch("/:id/production-status", requireAdmin, changeProductionStatus);
 
 // Admin request creation and review routes
-router.post("/admin-create", requireAdmin, createFlowRequestByAdmin);
 router.get("/available-songs", requireAdmin, listAvailableFlowSongsByAdmin);
 router.post(
   "/admin-create-from-song",
@@ -49,5 +48,6 @@ router.post(
 router.get("/", requireAdmin, listFlowRequests);
 router.get("/:id", requireAdmin, showFlowRequest);
 router.patch("/:id/review", requireAdmin, reviewFlowRequestByAdmin);
+router.patch("/:id/attach-song", requireAdmin, attachApprovedSongToFlowRequestByAdmin);
 
 export default router;

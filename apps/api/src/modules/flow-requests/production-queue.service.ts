@@ -22,6 +22,7 @@ const ALLOWED_TRANSITIONS: Record<
   FlowProductionStatus,
   FlowProductionStatus[]
 > = {
+  WAITING_FOR_SONG: [],
   QUEUED: [FlowProductionStatus.IN_PRODUCTION],
   IN_PRODUCTION: [
     FlowProductionStatus.READY_FOR_REVIEW,

@@ -7,9 +7,9 @@ import {
   getFlowRequestById,
   getUserFlowRequests,
   reviewFlowRequest,
-  createAdminFlowRequest,
   listAvailableSongsForFlow,
   createAdminFlowRequestFromSong,
+  attachSongToApprovedFlowRequest,
 } from "./flow-request.service.js";
 
 import {
@@ -194,7 +194,7 @@ export async function reviewFlowRequestByAdmin(
       success: true,
       message:
         parsed.data.action === "APPROVED"
-          ? "Flow request approved and queued for production."
+          ? "Flow request approved and waiting for a catalogue song."
           : "Flow request rejected.",
       data: request,
     });
@@ -207,51 +207,6 @@ export async function reviewFlowRequestByAdmin(
     });
   }
 }
-
-export async function createFlowRequestByAdmin(
-  req: AdminRequest,
-  res: Response,
-) {
-  if (!req.admin) {
-    return res.status(401).json({
-      success: false,
-      message: "Admin authentication required.",
-    });
-  }
-
-  const parsed = (
-    await import("./admin-create-flow.schema.js")
-  ).adminCreateFlowRequestSchema.safeParse(req.body);
-
-  if (!parsed.success) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid admin Flow creation details.",
-      errors: parsed.error.flatten().fieldErrors,
-    });
-  }
-
-  try {
-    const request = await createAdminFlowRequest({
-      adminId: req.admin.id,
-      ...parsed.data,
-    });
-
-    return res.status(201).json({
-      success: true,
-      message: "Admin Flow request created and added to the Production Queue.",
-      data: request,
-    });
-  } catch (error) {
-    console.error("Admin Flow request creation failed:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to create admin Flow request.",
-    });
-  }
-}
-
 
 export async function listAvailableFlowSongsByAdmin(
   req: AdminRequest,
@@ -328,6 +283,59 @@ export async function createFlowRequestFromSongByAdmin(
     return res.status(500).json({
       success: false,
       message: "Unable to create catalogue song Flow request.",
+    });
+  }
+}
+
+
+export async function attachApprovedSongToFlowRequestByAdmin(
+  req: AdminRequest,
+  res: Response,
+) {
+  if (!req.admin) {
+    return res.status(401).json({
+      success: false,
+      message: "Admin authentication required.",
+    });
+  }
+
+  const id = req.params.id;
+  const songId = req.body?.songId;
+
+  if (typeof id !== "string" || !id.trim() ||
+      typeof songId !== "string" || !songId.trim()) {
+    return res.status(400).json({
+      success: false,
+      message: "A valid request ID and song ID are required.",
+    });
+  }
+
+  try {
+    const request = await attachSongToApprovedFlowRequest({
+      requestId: id,
+      songId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Approved catalogue song linked. Request queued for production.",
+      data: request,
+    });
+  } catch (error) {
+    const message = error instanceof Error
+      ? error.message
+      : "Unable to attach catalogue song.";
+
+    if (message.includes("not eligible") ||
+        message.includes("not waiting") ||
+        message.includes("changed while")) {
+      return res.status(409).json({ success: false, message });
+    }
+
+    console.error("Failed to attach song to Flow request:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to attach catalogue song.",
     });
   }
 }

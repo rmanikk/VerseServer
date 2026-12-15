@@ -177,7 +177,7 @@ export async function reviewFlowRequest(input: ReviewInput) {
 
       productionStatus:
         input.action === "APPROVED"
-          ? FlowProductionStatus.QUEUED
+          ? FlowProductionStatus.WAITING_FOR_SONG
           : null,
 
       adminNotes: input.adminNotes || null,
@@ -193,40 +193,6 @@ export async function reviewFlowRequest(input: ReviewInput) {
 
   return getFlowRequestById(input.requestId);
 }
-
-/**
- * Admin-created Flow requests bypass user request review,
- * but remain QUEUED until separately authorized for production.
- */
-export async function createAdminFlowRequest(input: {
-  adminId: string;
-  title: string;
-  artist?: string;
-  youtubeUrl: string;
-  startSeconds?: number;
-  endSeconds?: number;
-  category: "GLOBAL" | "NEPALI" | "HINDI";
-  message?: string;
-}) {
-  return prisma.flowRequest.create({
-    data: {
-      requesterUserId: null,
-      source: "ADMIN",
-      requestedTitle: input.title,
-      requestedArtist: input.artist || null,
-      youtubeUrl: input.youtubeUrl,
-      startSeconds: input.startSeconds ?? null,
-      endSeconds: input.endSeconds ?? null,
-      category: input.category as FlowCategory,
-      message: input.message || null,
-      status: FlowRequestStatus.APPROVED,
-      productionStatus: FlowProductionStatus.QUEUED,
-      reviewedByAdminId: input.adminId,
-      reviewedAt: new Date(),
-    },
-  });
-}
-
 
 export async function listAvailableSongsForFlow(search?: string) {
   return prisma.song.findMany({
@@ -318,6 +284,97 @@ export async function createAdminFlowRequestFromSong(input: {
         reviewedByAdminId: input.adminId,
         reviewedAt: new Date(),
       },
+      include: {
+        song: {
+          select: {
+            id: true,
+            title: true,
+            durationSeconds: true,
+          },
+        },
+      },
+    });
+  });
+}
+
+
+/**
+ * Attach an approved catalogue song to an approved user Flow request.
+ * The Song and AudioAsset records are only referenced, never modified.
+ */
+export async function attachSongToApprovedFlowRequest(input: {
+  requestId: string;
+  songId: string;
+}) {
+  return prisma.$transaction(async (tx) => {
+    const request = await tx.flowRequest.findFirst({
+      where: {
+        id: input.requestId,
+        source: "USER",
+        status: FlowRequestStatus.APPROVED,
+        productionStatus: FlowProductionStatus.WAITING_FOR_SONG,
+        songId: null,
+      },
+      select: { id: true },
+    });
+
+    if (!request) {
+      throw new Error(
+        "Request is not waiting for a song or has already been fulfilled.",
+      );
+    }
+
+    const song = await tx.song.findFirst({
+      where: {
+        id: input.songId,
+        status: "APPROVED",
+        audioAssets: {
+          some: {
+            status: "READY",
+            isDefault: true,
+          },
+        },
+      },
+      select: {
+        id: true,
+        title: true,
+        artists: {
+          orderBy: { position: "asc" },
+          select: { artist: { select: { name: true } } },
+        },
+      },
+    });
+
+    if (!song) {
+      throw new Error(
+        "This song is not eligible. It must be approved and have a default ready audio file.",
+      );
+    }
+
+    const artistNames = song.artists.map((credit) => credit.artist.name);
+
+    const updated = await tx.flowRequest.updateMany({
+      where: {
+        id: request.id,
+        source: "USER",
+        status: FlowRequestStatus.APPROVED,
+        productionStatus: FlowProductionStatus.WAITING_FOR_SONG,
+        songId: null,
+      },
+      data: {
+        songId: song.id,
+        requestedTitle: song.title,
+        requestedArtist: artistNames.join(", ") || null,
+        productionStatus: FlowProductionStatus.QUEUED,
+      },
+    });
+
+    if (updated.count !== 1) {
+      throw new Error("Request changed while the song was being attached.");
+    }
+
+    return tx.flowRequest.findUnique({
+      where: { id: request.id },
       include: {
         song: {
           select: {

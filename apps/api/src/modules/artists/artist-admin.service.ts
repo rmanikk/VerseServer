@@ -238,12 +238,10 @@ export async function deleteAdminArtist(artistId: string) {
       select: {
         id: true,
         name: true,
-        status: true,
         avatarImageKey: true,
         coverImageKey: true,
         _count: {
           select: {
-            songs: true,
             submissions: true,
           },
         },
@@ -252,18 +250,14 @@ export async function deleteAdminArtist(artistId: string) {
 
     if (!artist) throw new Error("Artist not found.");
 
-    if (artist.status !== ArtistStatus.INACTIVE) {
-      throw new Error("Only archived artists can be permanently deleted.");
-    }
-
-    const { songs, submissions } = artist._count;
-
-    if (songs > 0 || submissions > 0) {
+    if (artist._count.submissions > 0) {
       throw new Error(
-        `Cannot delete ${artist.name}. It is still linked to ${songs} song(s) and ${submissions} submission(s). Reassign or remove those links first.`,
+        `Cannot delete ${artist.name}. It has ${artist._count.submissions} song submission record(s). Preserve that submission history or resolve it first.`,
       );
     }
 
+    // SongArtist uses onDelete: Cascade. Deleting the artist removes only
+    // artist-credit links; the catalogue songs themselves remain untouched.
     await tx.artist.delete({ where: { id: artistId } });
 
     return {

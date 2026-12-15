@@ -2,10 +2,15 @@
 import app from "./app.js";
 import { env } from "./config/env.js";
 import { prisma } from "./lib/prisma.js";
+import { startVerseAiProductionWorker } from "./modules/flow-requests/verseai-production.worker.js";
 
 async function startServer() {
   try {
     await prisma.$connect();
+
+    const stopVerseAiWorker = env.VERSEAI_WORKER_ENABLED
+      ? startVerseAiProductionWorker()
+      : async () => {};
 
     const server = app.listen(env.PORT, () => {
       console.log("----------------------------------");
@@ -28,6 +33,7 @@ async function startServer() {
         }
 
         try {
+          await stopVerseAiWorker();
           await prisma.$disconnect();
           console.log("Database disconnected.");
         } catch (disconnectError) {

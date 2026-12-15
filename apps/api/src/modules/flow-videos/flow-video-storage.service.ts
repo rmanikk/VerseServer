@@ -172,3 +172,27 @@ export async function deleteFlowVideoObject(
     }),
   );
 }
+
+
+/**
+ * Store a completed VerseAI MP4 in the dedicated Flow video bucket.
+ */
+export async function uploadFlowVideoBuffer(input: {
+  objectKey: string;
+  body: Buffer;
+  contentType: string;
+}): Promise<void> {
+  if (!input.objectKey.trim() || input.body.length <= 0) {
+    throw new Error("A valid Flow video object and non-empty buffer are required.");
+  }
+
+  await flowVideoB2Client.send(
+    new PutObjectCommand({
+      Bucket: env.B2_FLOWS_BUCKET_NAME,
+      Key: input.objectKey,
+      Body: input.body,
+      ContentType: input.contentType,
+      ContentLength: input.body.length,
+    }),
+  );
+}

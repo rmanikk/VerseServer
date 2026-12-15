@@ -804,15 +804,8 @@ export default function SongsPage() {
   };
 
   const permanentlyDeleteSong = async (song: Song) => {
-    if (song.status !== "ARCHIVED" || song.source !== "ADMIN_UPLOAD") {
-      setError(
-        "Only archived admin-uploaded songs can be permanently deleted here.",
-      );
-      return;
-    }
-
     const confirmed = window.confirm(
-      `Permanently delete "${song.title}"? This cannot be undone and removes its stored audio files.`,
+      `Permanently delete "${song.title}"? This removes its stored audio and artwork. Songs with submission history or active production requests are protected.`,
     );
 
     if (!confirmed) return;
@@ -1085,32 +1078,14 @@ export default function SongsPage() {
                           <Edit3 size={16} />
                         </button>
                         {song.status === "ARCHIVED" ? (
-                          <>
-                            <button
-                              type="button"
-                              title="Restore song"
-                              aria-label={`Restore ${song.title}`}
-                              onClick={() => void changeSongStatus(song, "restore")}
-                            >
-                              <RefreshCw size={16} />
-                            </button>
-                            {song.source === "ADMIN_UPLOAD" && (
-                              <button
-                                type="button"
-                                className="song-delete-action"
-                                title="Permanently delete song"
-                                aria-label={`Permanently delete ${song.title}`}
-                                disabled={deletingSongId === song.id}
-                                onClick={() => void permanentlyDeleteSong(song)}
-                              >
-                                {deletingSongId === song.id ? (
-                                  <LoaderCircle className="songs-spinner" size={16} />
-                                ) : (
-                                  <Trash2 size={16} />
-                                )}
-                              </button>
-                            )}
-                          </>
+                          <button
+                            type="button"
+                            title="Restore song"
+                            aria-label={`Restore ${song.title}`}
+                            onClick={() => void changeSongStatus(song, "restore")}
+                          >
+                            <RefreshCw size={16} />
+                          </button>
                         ) : (
                           <button
                             type="button"
@@ -1122,6 +1097,21 @@ export default function SongsPage() {
                             <Archive size={16} />
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          className="song-delete-action"
+                          title="Permanently delete song"
+                          aria-label={`Permanently delete ${song.title}`}
+                          disabled={deletingSongId === song.id}
+                          onClick={() => void permanentlyDeleteSong(song)}
+                        >
+                          {deletingSongId === song.id ? (
+                            <LoaderCircle className="songs-spinner" size={16} />
+                          ) : (
+                            <Trash2 size={16} />
+                          )}
+                        </button>
                       </div>
                     </td>
                   </tr>

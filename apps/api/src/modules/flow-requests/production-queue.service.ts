@@ -5,6 +5,7 @@ import {
 } from "../../generated/prisma/client.js";
 
 import { prisma } from "../../lib/prisma.js";
+import { env } from "../../config/env.js";
 
 interface QueueListInput {
   productionStatus?: FlowProductionStatus;
@@ -120,6 +121,7 @@ export async function getProductionQueue(input: QueueListInput) {
 
 type TransitionResult =
   | { kind: "NOT_FOUND" }
+  | { kind: "MISSING_AUDIO" }
   | {
       kind: "INVALID_TRANSITION";
       currentStatus: FlowProductionStatus | null;
@@ -193,6 +195,56 @@ export async function updateProductionStatus(
       };
     }
 
+    const startingProduction =
+      current.productionStatus === FlowProductionStatus.QUEUED &&
+      nextStatus === FlowProductionStatus.IN_PRODUCTION;
+
+    let audioAsset: {
+      bucketName: string;
+      objectKey: string;
+      originalFilename: string;
+      contentType: string;
+      fileSizeBytes: bigint;
+    } | null = null;
+
+    let nextAttempt = 1;
+
+    if (startingProduction) {
+      if (!current.songId) {
+        return { kind: "MISSING_AUDIO" as const };
+      }
+
+      audioAsset = await tx.audioAsset.findFirst({
+        where: {
+          songId: current.songId,
+          status: "READY",
+          storageProvider: "b2",
+          bucketName: env.B2_BUCKET_NAME,
+          isDefault: true,
+        },
+        orderBy: { createdAt: "desc" },
+        select: {
+          bucketName: true,
+          objectKey: true,
+          originalFilename: true,
+          contentType: true,
+          fileSizeBytes: true,
+        },
+      });
+
+      if (!audioAsset || audioAsset.fileSizeBytes <= 0n) {
+        return { kind: "MISSING_AUDIO" as const };
+      }
+
+      const latestJob = await tx.flowAiJob.findFirst({
+        where: { flowRequestId: requestId },
+        orderBy: { attempt: "desc" },
+        select: { attempt: true },
+      });
+
+      nextAttempt = (latestJob?.attempt ?? 0) + 1;
+    }
+
     const updated = await tx.flowRequest.updateMany({
       where: {
         id: requestId,
@@ -231,6 +283,42 @@ export async function updateProductionStatus(
           },
         });
       }
+
+      if (!audioAsset) {
+        throw new Error("Verified audio asset missing during production start.");
+      }
+
+      const options: Prisma.InputJsonObject = {
+        target_duration_seconds: 30,
+        category: current.category,
+        width: 720,
+        height: 1280,
+        fps: 30,
+        background: "dark_gradient",
+        ...(current.startSeconds !== null && current.endSeconds !== null
+          ? {
+              start_seconds: current.startSeconds,
+              end_seconds: current.endSeconds,
+            }
+          : {}),
+      };
+
+      await tx.flowAiJob.create({
+        data: {
+          flowRequestId: requestId,
+          attempt: nextAttempt,
+          idempotencyKey: `flow:${requestId}:attempt:${nextAttempt}`,
+          status: "PENDING",
+          stage: "pending",
+          progress: 0,
+          audioBucketName: audioAsset.bucketName,
+          audioObjectKey: audioAsset.objectKey,
+          audioFilename: audioAsset.originalFilename,
+          audioContentType: audioAsset.contentType,
+          audioFileSizeBytes: audioAsset.fileSizeBytes,
+          options,
+        },
+      });
     }
 
     return { kind: "UPDATED" as const };
@@ -250,4 +338,53 @@ export async function updateProductionStatus(
     kind: "UPDATED",
     request,
   };
+}
+
+
+/**
+ * Reject a queued Flow request before production is authorized.
+ * Requests already in production cannot be rejected through this action.
+ */
+export async function rejectQueuedFlowRequest(requestId: string) {
+  return prisma.$transaction(async (tx) => {
+    const current = await tx.flowRequest.findUnique({
+      where: { id: requestId },
+      select: {
+        id: true,
+        status: true,
+        productionStatus: true,
+      },
+    });
+
+    if (!current) {
+      return { kind: "NOT_FOUND" as const };
+    }
+
+    if (
+      current.status !== FlowRequestStatus.APPROVED ||
+      current.productionStatus !== FlowProductionStatus.QUEUED
+    ) {
+      return { kind: "INVALID_STATE" as const };
+    }
+
+    const result = await tx.flowRequest.updateMany({
+      where: {
+        id: requestId,
+        status: FlowRequestStatus.APPROVED,
+        productionStatus: FlowProductionStatus.QUEUED,
+      },
+      data: {
+        status: FlowRequestStatus.REJECTED,
+        productionStatus: null,
+        responseMessage: "This Flow request was rejected before production.",
+        reviewedAt: new Date(),
+      },
+    });
+
+    if (result.count === 0) {
+      return { kind: "CONFLICT" as const };
+    }
+
+    return { kind: "REJECTED" as const };
+  });
 }

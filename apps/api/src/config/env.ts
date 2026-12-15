@@ -1,8 +1,9 @@
 
 import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
-dotenv.config({ path: "../../.env" });
+dotenv.config({ path: fileURLToPath(new URL("../../../../.env", import.meta.url)), override: true });
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
@@ -21,6 +22,7 @@ const envSchema = z.object({
   VERSEAI_BASE_URL: z.string().url().default("http://127.0.0.1:8002"),
   VERSEAI_SERVICE_TOKEN: z.string().default(""),
   VERSEAI_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
+  VERSEAI_WORKER_ENABLED: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
 
   // Backblaze B2 storage (S3-compatible API)
   B2_ENDPOINT: z.string().url("B2_ENDPOINT must be a valid URL"),

@@ -901,15 +901,21 @@ export async function permanentlyDeleteAdminSong(songId: string) {
     select: {
       id: true,
       title: true,
-      source: true,
-      status: true,
       coverImageKey: true,
       audioAssets: {
-        select: {
-          objectKey: true,
-        },
+        select: { objectKey: true },
       },
       submissions: {
+        select: { id: true },
+        take: 1,
+      },
+      flowRequests: {
+        where: {
+          status: "APPROVED",
+          productionStatus: {
+            in: ["QUEUED", "IN_PRODUCTION", "FAILED"],
+          },
+        },
         select: { id: true },
         take: 1,
       },
@@ -920,44 +926,32 @@ export async function permanentlyDeleteAdminSong(songId: string) {
     throw new Error("Song not found.");
   }
 
-  if (song.source !== SongSource.ADMIN_UPLOAD) {
-    throw new Error(
-      "Artist-submitted songs cannot be permanently deleted here.",
-    );
-  }
-
-  if (song.status !== SongStatus.ARCHIVED) {
-    throw new Error(
-      "Only archived songs can be permanently deleted.",
-    );
-  }
-
   if (song.submissions.length > 0) {
     throw new Error(
-      "This song has submission records and cannot be permanently deleted.",
+      "This song has submission history and cannot be permanently deleted. Archive it instead.",
     );
   }
 
-  // Collect unique storage keys.
+  if (song.flowRequests.length > 0) {
+    throw new Error(
+      "This song is attached to an active production request. Finish or reject that request before deleting the song.",
+    );
+  }
+
   const objectKeys = new Set<string>();
 
   for (const asset of song.audioAssets) {
-    if (asset.objectKey) {
-      objectKeys.add(asset.objectKey);
-    }
+    if (asset.objectKey) objectKeys.add(asset.objectKey);
   }
 
-  if (song.coverImageKey) {
-    objectKeys.add(song.coverImageKey);
-  }
+  if (song.coverImageKey) objectKeys.add(song.coverImageKey);
 
-  // Remove storage objects before deleting the database record.
-  // If B2 fails, the database record remains available for retry.
+  // Delete storage objects first. If storage cleanup fails, keep the DB record.
   for (const objectKey of objectKeys) {
     await deleteB2Object(objectKey);
   }
 
-  // Prisma relations use cascade or SetNull as defined in schema.prisma.
+  // Relations configured with SetNull/Cascade preserve unrelated records.
   await prisma.song.delete({
     where: { id: songId },
   });

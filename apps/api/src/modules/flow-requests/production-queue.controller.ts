@@ -9,6 +9,7 @@ import {
 import {
   getProductionQueue,
   updateProductionStatus,
+  rejectQueuedFlowRequest,
 } from "./production-queue.service.js";
 
 import { FlowProductionStatus } from "../../generated/prisma/client.js";
@@ -87,6 +88,13 @@ export async function changeProductionStatus(
       });
     }
 
+    if (result.kind === "MISSING_AUDIO") {
+      return res.status(409).json({
+        success: false,
+        message: "This song has no verified default audio asset in the configured music bucket. Production was not started.",
+      });
+    }
+
     if (result.kind === "INVALID_TRANSITION") {
       return res.status(409).json({
         success: false,
@@ -116,6 +124,58 @@ export async function changeProductionStatus(
     return res.status(500).json({
       success: false,
       message: "Unable to update production status.",
+    });
+  }
+}
+
+
+export async function rejectQueuedProductionRequest(
+  req: AdminRequest,
+  res: Response,
+) {
+  const id = req.params.id;
+
+  if (typeof id !== "string" || !id.trim()) {
+    return res.status(400).json({
+      success: false,
+      message: "A valid request ID is required.",
+    });
+  }
+
+  try {
+    const result = await rejectQueuedFlowRequest(id);
+
+    if (result.kind === "NOT_FOUND") {
+      return res.status(404).json({
+        success: false,
+        message: "Flow request not found.",
+      });
+    }
+
+    if (result.kind === "INVALID_STATE") {
+      return res.status(409).json({
+        success: false,
+        message: "Only queued requests can be rejected here.",
+      });
+    }
+
+    if (result.kind === "CONFLICT") {
+      return res.status(409).json({
+        success: false,
+        message: "The request changed during this action. Refresh and try again.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Queued Flow request rejected successfully.",
+    });
+  } catch (error) {
+    console.error("Failed to reject queued Flow request:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to reject this Flow request.",
     });
   }
 }

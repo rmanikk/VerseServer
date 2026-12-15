@@ -283,6 +283,44 @@ export default function ProductionQueuePage() {
     }
   }
 
+
+  async function rejectQueuedRequest(request: FlowRequest) {
+    if (updating || request.productionStatus !== "QUEUED") return;
+
+    const confirmed = window.confirm(
+      `Reject "${request.requestedTitle}"? It will be removed from the production queue.`,
+    );
+
+    if (!confirmed) return;
+
+    setUpdating(true);
+    setActionError("");
+    setError("");
+    setNotice("");
+
+    try {
+      await apiRequest(
+        `/api/v1/flow-requests/${encodeURIComponent(request.id)}/reject`,
+        { method: "PATCH" },
+      );
+
+      setSelected(null);
+      setNotice(`"${request.requestedTitle}" was rejected and removed from the queue.`);
+      await loadQueue();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Unable to reject this request.";
+
+      if (selected?.id === request.id) {
+        setActionError(message);
+      } else {
+        setError(message);
+      }
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   const requests = result?.data ?? [];
   const pagination = result?.pagination;
 
@@ -462,6 +500,19 @@ export default function ProductionQueuePage() {
                           ) : (
                             <CheckCircle2 size={17} />
                           )}
+                        </button>
+                      )}
+
+                      {request.productionStatus === "QUEUED" && (
+                        <button
+                          className="flow-queue-fail-button"
+                          disabled={updating}
+                          onClick={() => void rejectQueuedRequest(request)}
+                          title="Reject queued request"
+                          aria-label={`Reject ${request.requestedTitle}`}
+                        >
+                          <X size={14} />
+                          Reject
                         </button>
                       )}
                     </div>
@@ -711,6 +762,17 @@ export default function ProductionQueuePage() {
                       )}
 
                       Authorize Production
+                    </button>
+                  )}
+
+                  {selected.productionStatus === "QUEUED" && (
+                    <button
+                      className="flow-queue-fail-button"
+                      disabled={updating}
+                      onClick={() => void rejectQueuedRequest(selected)}
+                    >
+                      <X size={16} />
+                      Reject Request
                     </button>
                   )}
 

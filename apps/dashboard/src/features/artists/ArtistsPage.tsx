@@ -322,16 +322,8 @@ export default function ArtistsPage() {
 
 
   async function deleteArtist(artist: Artist) {
-    if (artist.status !== "INACTIVE") {
-      setToast({
-        type: "error",
-        message: "Archive the artist before permanently deleting it.",
-      });
-      return;
-    }
-
     const confirmed = window.confirm(
-      `Permanently delete "${artist.name}"? This cannot be undone. Artists linked to songs or submissions cannot be deleted.`,
+      `Permanently delete "${artist.name}"? Its song credits will be removed, but the catalogue songs will remain. Artists with submission history are protected.`,
     );
 
     if (!confirmed) return;
@@ -537,16 +529,14 @@ export default function ArtistsPage() {
                         </button>
                       )}
 
-                      {artist.status === "INACTIVE" && (
-                        <button
-                          className="artist-delete-action"
-                          onClick={() => void deleteArtist(artist)}
-                          title="Permanently delete artist"
-                          aria-label={`Permanently delete ${artist.name}`}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      )}
+                      <button
+                        className="artist-delete-action"
+                        onClick={() => void deleteArtist(artist)}
+                        title="Permanently delete artist"
+                        aria-label={`Permanently delete ${artist.name}`}
+                      >
+                        <Trash2 size={15} />
+                      </button>
 
                     </div>
                   </td>

@@ -289,7 +289,7 @@ export async function updateProductionStatus(
       }
 
       const options: Prisma.InputJsonObject = {
-        target_duration_seconds: 30,
+        target_duration_seconds: 60,
         category: current.category,
         width: 720,
         height: 1280,

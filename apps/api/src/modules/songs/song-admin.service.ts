@@ -175,6 +175,7 @@ export async function listAdminSongs(input?: {
         title: true,
         slug: true,
         description: true,
+        romanizedLyrics: true,
         coverImageKey: true,
         status: true,
         source: true,
@@ -281,6 +282,7 @@ export async function createAdminSong(input: CreateAdminSongInput) {
       title: input.title,
       slug,
       description: input.description ?? null,
+      romanizedLyrics: input.romanizedLyrics,
       durationSeconds: input.durationSeconds ?? null,
       releaseDate: input.releaseDate ? new Date(input.releaseDate) : null,
       language: input.language ?? null,
@@ -607,6 +609,7 @@ export async function bulkPublishAdminSongs(songIds: string[]) {
       },
       select: {
         id: true,
+        romanizedLyrics: true,
         audioAssets: {
           where: {
             status: AudioAssetStatus.READY,
@@ -627,6 +630,16 @@ export async function bulkPublishAdminSongs(songIds: string[]) {
     if (songs.length !== uniqueSongIds.length) {
       throw new Error(
         "One or more songs are missing, are not admin drafts, or have already been published.",
+      );
+    }
+
+    const songsMissingLyrics = songs.filter(
+      (song) => !song.romanizedLyrics?.trim(),
+    );
+
+    if (songsMissingLyrics.length > 0) {
+      throw new Error(
+        `${songsMissingLyrics.length} song(s) need Romanized lyrics before publishing. Nothing was published.`,
       );
     }
 
@@ -719,6 +732,7 @@ export async function updateAdminSong(
     title?: string;
     slug?: string;
     description?: string | null;
+    romanizedLyrics?: string;
     durationSeconds?: number | null;
     releaseDate?: Date | null;
     language?: string | null;
@@ -745,6 +759,10 @@ export async function updateAdminSong(
 
   if (input.description !== undefined) {
     data.description = input.description;
+  }
+
+  if (input.romanizedLyrics !== undefined) {
+    data.romanizedLyrics = input.romanizedLyrics;
   }
 
   if (input.durationSeconds !== undefined) {
@@ -797,6 +815,7 @@ export async function updateAdminSong(
       slug: true,
       status: true,
       description: true,
+      romanizedLyrics: true,
       durationSeconds: true,
       releaseDate: true,
       language: true,

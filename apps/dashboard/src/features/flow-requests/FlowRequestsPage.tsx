@@ -152,6 +152,7 @@ export default function FlowRequestsPage() {
   const [creatingSongRequest, setCreatingSongRequest] = useState(false);
   const [songCreateError, setSongCreateError] = useState("");
   const [songPickerMode, setSongPickerMode] = useState<"CREATE" | "ATTACH">("CREATE");
+  const [songCreateStep, setSongCreateStep] = useState<"SELECT" | "REVIEW">("SELECT");
   const [attachRequestId, setAttachRequestId] = useState("");
 
   const loadRequests = useCallback(async (signal?: AbortSignal) => {
@@ -367,6 +368,7 @@ export default function FlowRequestsPage() {
       setSelectedSongId("");
       setAttachRequestId("");
       setSongPickerMode("CREATE");
+      setSongCreateStep("SELECT");
       setSongCategory("GLOBAL");
       setStatus("ALL");
       setPage(1);
@@ -381,6 +383,10 @@ export default function FlowRequestsPage() {
       setCreatingSongRequest(false);
     }
   }
+
+  const selectedAvailableSong = availableSongs.find(
+    (song) => song.id === selectedSongId,
+  );
 
   const pagination = result?.pagination;
 
@@ -409,6 +415,7 @@ export default function FlowRequestsPage() {
             className="flow-create-button"
             onClick={() => {
               setSongPickerMode("CREATE");
+              setSongCreateStep("SELECT");
               setAttachRequestId("");
               setSongCreateError("");
               setSongSearch("");
@@ -418,7 +425,7 @@ export default function FlowRequestsPage() {
             }}
           >
             <Plus size={16} />
-            Create Flow
+            New Flow
           </button>
 
           <button
@@ -595,122 +602,249 @@ export default function FlowRequestsPage() {
             </header>
 
             <form
-              onSubmit={createRequestFromSong}
+              onSubmit={(event) => {
+                if (
+                  songPickerMode === "CREATE" &&
+                  songCreateStep === "SELECT"
+                ) {
+                  event.preventDefault();
+                  if (selectedSongId) {
+                    setSongCreateError("");
+                    setSongCreateStep("REVIEW");
+                  }
+                  return;
+                }
+
+                void createRequestFromSong(event);
+              }}
               className="flow-create-form"
             >
-              <p className="flow-create-description">
-                {songPickerMode === "ATTACH"
-                  ? "Choose an approved catalogue song with a ready default audio file. It will be linked to this approved request; the catalogue song itself will remain unchanged."
-                  : "Choose an approved catalogue song with a ready default audio file. A new admin Flow request will be created and added directly to the Production Queue."}
-              </p>
-
-              <label>
-                Search songs
-                <input
-                  value={songSearch}
-                  onChange={(event) => setSongSearch(event.target.value)}
-                  maxLength={160}
-                  placeholder="Search by song title or artist"
-                />
-              </label>
-
-              <button
-                type="button"
-                className="flow-create-cancel"
-                onClick={() => void loadAvailableSongs()}
-                disabled={loadingSongs}
-              >
-                {loadingSongs ? (
-                  <LoaderCircle size={15} className="flow-spin" />
-                ) : (
-                  <RefreshCw size={15} />
-                )}
-                Search catalogue
-              </button>
-
-              <label>
-                Available songs
-                <select
-                  size={7}
-                  value={selectedSongId}
-                  onChange={(event) => setSelectedSongId(event.target.value)}
-                  required
-                  disabled={loadingSongs || availableSongs.length === 0}
-                >
-                  {availableSongs.map((song) => {
-                    const artists = song.artists
-                      .map((credit) => credit.artist.name)
-                      .join(", ");
-
-                    return (
-                      <option key={song.id} value={song.id}>
-                        {song.title} — {artists || "Unknown artist"} (
-                        {formatTimestamp(song.durationSeconds)})
-                      </option>
-                    );
-                  })}
-                </select>
-              </label>
-
-              {!loadingSongs && availableSongs.length === 0 && (
-                <p className="flow-create-description">
-                  No eligible songs found. Songs must be approved and have
-                  a ready default audio file.
-                </p>
-              )}
-
               {songPickerMode === "CREATE" && (
-              <label>
-                Category
-                <select
-                  value={songCategory}
-                  onChange={(event) =>
-                    setSongCategory(
-                      event.target.value as "GLOBAL" | "NEPALI" | "HINDI",
-                    )
-                  }
-                >
-                  <option value="GLOBAL">Global</option>
-                  <option value="NEPALI">Nepali</option>
-                  <option value="HINDI">Hindi</option>
-                </select>
-              </label>
-              )}
-
-              {songCreateError && (
-                <div className="flow-review-error" role="alert">
-                  <AlertCircle size={16} />
-                  {songCreateError}
+                <div className="flow-create-steps">
+                  <span className={songCreateStep === "SELECT" ? "active" : "complete"}>
+                    <b>1</b> Choose song
+                  </span>
+                  <span className={songCreateStep === "REVIEW" ? "active" : ""}>
+                    <b>2</b> Review and create
+                  </span>
                 </div>
               )}
 
-              <div className="flow-create-actions">
-                <button
-                  type="button"
-                  className="flow-create-cancel"
-                  onClick={() => setSongCreateOpen(false)}
-                  disabled={creatingSongRequest}
-                >
-                  Cancel
-                </button>
+              {songPickerMode === "ATTACH" || songCreateStep === "SELECT" ? (
+                <>
+                  <p className="flow-create-description">
+                    {songPickerMode === "ATTACH"
+                      ? "Choose an approved catalogue song with a ready default audio file. It will be linked to this request without changing the catalogue song."
+                      : "Find an approved song in your catalogue. Select a song to continue and review its Flow category before production starts."}
+                  </p>
 
-                <button
-                  type="submit"
-                  className="flow-create-submit"
-                  disabled={
-                    creatingSongRequest ||
-                    loadingSongs ||
-                    !selectedSongId
-                  }
-                >
-                  {creatingSongRequest ? (
-                    <LoaderCircle size={16} className="flow-spin" />
-                  ) : (
-                    <Check size={16} />
+                  <div className="flow-song-search">
+                    <input
+                      aria-label="Search catalogue songs"
+                      value={songSearch}
+                      onChange={(event) => setSongSearch(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          void loadAvailableSongs();
+                        }
+                      }}
+                      maxLength={160}
+                      placeholder="Search by song title or artist..."
+                    />
+                    <button
+                      type="button"
+                      className="flow-song-search-button"
+                      onClick={() => void loadAvailableSongs()}
+                      disabled={loadingSongs}
+                    >
+                      {loadingSongs ? (
+                        <LoaderCircle size={16} className="flow-spin" />
+                      ) : (
+                        <RefreshCw size={16} />
+                      )}
+                      Search
+                    </button>
+                  </div>
+
+                  <div className="flow-song-results-heading">
+                    <span>Available songs</span>
+                    <span>
+                      {loadingSongs ? "Loading..." : `${availableSongs.length} found`}
+                    </span>
+                  </div>
+
+                  <div className="flow-song-results" role="listbox" aria-label="Available catalogue songs">
+                    {availableSongs.map((song) => {
+                      const artists = song.artists
+                        .map((credit) => credit.artist.name)
+                        .join(", ");
+
+                      const selected = selectedSongId === song.id;
+
+                      return (
+                        <button
+                          key={song.id}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          className={`flow-song-option${selected ? " selected" : ""}`}
+                          onClick={() => setSelectedSongId(song.id)}
+                          disabled={loadingSongs}
+                        >
+                          <span className="flow-song-artwork">
+                            <ClipboardList size={19} />
+                          </span>
+                          <span className="flow-song-option-info">
+                            <strong>{song.title}</strong>
+                            <span>{artists || "Unknown artist"}</span>
+                            <small>{formatTimestamp(song.durationSeconds)}</small>
+                          </span>
+                          <span className="flow-song-selection">
+                            {selected ? <Check size={18} /> : null}
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                    {!loadingSongs && availableSongs.length === 0 && (
+                      <div className="flow-song-empty">
+                        <ClipboardList size={25} />
+                        <strong>No eligible songs found</strong>
+                        <span>
+                          Try another search. Songs must be approved and have a
+                          ready default audio file.
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {songCreateError && (
+                    <div className="flow-review-error" role="alert">
+                      <AlertCircle size={16} />
+                      {songCreateError}
+                    </div>
                   )}
-                  {songPickerMode === "ATTACH" ? "Attach Song and Queue" : "Create Flow and Queue"}
-                </button>
-              </div>
+
+                  <div className="flow-create-actions">
+                    <button
+                      type="button"
+                      className="flow-create-cancel"
+                      onClick={() => setSongCreateOpen(false)}
+                      disabled={creatingSongRequest}
+                    >
+                      Cancel
+                    </button>
+
+                    <button
+                      type={songPickerMode === "ATTACH" ? "submit" : "submit"}
+                      className="flow-create-submit"
+                      disabled={
+                        creatingSongRequest ||
+                        loadingSongs ||
+                        !selectedSongId
+                      }
+                    >
+                      {songPickerMode === "ATTACH" ? (
+                        <>
+                          <Check size={16} />
+                          Attach Song and Queue
+                        </>
+                      ) : (
+                        <>
+                          Continue
+                          <ChevronRight size={16} />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="flow-create-description">
+                    Confirm the catalogue song and choose which Flow category
+                    it belongs to. Production will be queued after you start.
+                  </p>
+
+                  {selectedAvailableSong && (
+                    <div className="flow-song-review-card">
+                      <span className="flow-song-artwork">
+                        <ClipboardList size={21} />
+                      </span>
+                      <div>
+                        <strong>{selectedAvailableSong.title}</strong>
+                        <span>
+                          {selectedAvailableSong.artists
+                            .map((credit) => credit.artist.name)
+                            .join(", ") || "Unknown artist"}
+                        </span>
+                        <small>
+                          {formatTimestamp(selectedAvailableSong.durationSeconds)}
+                        </small>
+                      </div>
+                    </div>
+                  )}
+
+                  <label>
+                    Flow category
+                    <select
+                      value={songCategory}
+                      onChange={(event) =>
+                        setSongCategory(
+                          event.target.value as "GLOBAL" | "NEPALI" | "HINDI",
+                        )
+                      }
+                    >
+                      <option value="GLOBAL">Global</option>
+                      <option value="NEPALI">Nepali</option>
+                      <option value="HINDI">Hindi</option>
+                    </select>
+                  </label>
+
+                  <div className="flow-create-confirmation">
+                    <Check size={17} />
+                    <span>
+                      This will create a new admin Flow request and add it to
+                      the Production Queue.
+                    </span>
+                  </div>
+
+                  {songCreateError && (
+                    <div className="flow-review-error" role="alert">
+                      <AlertCircle size={16} />
+                      {songCreateError}
+                    </div>
+                  )}
+
+                  <div className="flow-create-actions">
+                    <button
+                      type="button"
+                      className="flow-create-cancel"
+                      onClick={() => {
+                        setSongCreateError("");
+                        setSongCreateStep("SELECT");
+                      }}
+                      disabled={creatingSongRequest}
+                    >
+                      <ArrowLeft size={15} />
+                      Back
+                    </button>
+
+                    <button
+                      type="submit"
+                      className="flow-create-submit"
+                      disabled={creatingSongRequest || !selectedSongId}
+                    >
+                      {creatingSongRequest ? (
+                        <LoaderCircle size={16} className="flow-spin" />
+                      ) : (
+                        <Check size={16} />
+                      )}
+                      Start Production
+                    </button>
+                  </div>
+                </>
+              )}
             </form>
           </section>
         </div>

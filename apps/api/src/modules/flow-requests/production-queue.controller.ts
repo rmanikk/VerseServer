@@ -95,6 +95,13 @@ export async function changeProductionStatus(
       });
     }
 
+    if (result.kind === "MISSING_LYRICS") {
+      return res.status(409).json({
+        success: false,
+        message: "This song needs Romanized lyrics before production can start.",
+      });
+    }
+
     if (result.kind === "INVALID_TRANSITION") {
       return res.status(409).json({
         success: false,

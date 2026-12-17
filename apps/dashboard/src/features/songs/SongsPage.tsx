@@ -42,6 +42,7 @@ type Song = {
   title: string;
   slug: string;
   description: string | null;
+  romanizedLyrics: string | null;
   coverImageUrl: string | null;
   status: SongStatus;
   source: string;
@@ -216,6 +217,7 @@ function SearchableMultiSelect({
 type SongForm = {
   title: string;
   description: string;
+  romanizedLyrics: string;
   durationSeconds: string;
   releaseDate: string;
   language: string;
@@ -231,6 +233,7 @@ type SongForm = {
 const emptyForm: SongForm = {
   title: "",
   description: "",
+  romanizedLyrics: "",
   durationSeconds: "",
   releaseDate: "",
   language: "Nepali",
@@ -336,6 +339,7 @@ function toForm(song: Song): SongForm {
   return {
     title: song.title,
     description: song.description ?? "",
+    romanizedLyrics: song.romanizedLyrics ?? "",
     durationSeconds: song.durationSeconds
       ? String(song.durationSeconds)
       : "",
@@ -659,6 +663,7 @@ export default function SongsPage() {
       const payload = {
         title: form.title.trim(),
         description: form.description.trim() || undefined,
+        romanizedLyrics: form.romanizedLyrics.trim(),
         durationSeconds: form.durationSeconds
           ? Number(form.durationSeconds)
           : undefined,
@@ -1216,6 +1221,21 @@ export default function SongsPage() {
                       updateForm("releaseDate", event.target.value)
                     }
                   />
+                </label>
+
+                <label className="songs-field songs-field-full">
+                  <span>Romanized lyrics *</span>
+                  <textarea
+                    value={form.romanizedLyrics}
+                    onChange={(event) =>
+                      updateForm("romanizedLyrics", event.target.value)
+                    }
+                    maxLength={30000}
+                    rows={8}
+                    required
+                    placeholder="Enter complete lyrics using Roman/Latin letters..."
+                  />
+                  <small>Use Romanized lyrics for Nepali, Hindi, and English songs.</small>
                 </label>
 
                 <label className="songs-field songs-field-full">

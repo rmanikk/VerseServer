@@ -122,6 +122,7 @@ export async function getProductionQueue(input: QueueListInput) {
 type TransitionResult =
   | { kind: "NOT_FOUND" }
   | { kind: "MISSING_AUDIO" }
+  | { kind: "MISSING_LYRICS" }
   | {
       kind: "INVALID_TRANSITION";
       currentStatus: FlowProductionStatus | null;
@@ -176,6 +177,16 @@ export async function updateProductionStatus(
         category: true,
         startSeconds: true,
         endSeconds: true,
+        song: {
+          select: {
+            romanizedLyrics: true,
+            language: true,
+            moods: {
+              orderBy: { slug: "asc" },
+              select: { slug: true },
+            },
+          },
+        },
       },
     });
 
@@ -212,6 +223,10 @@ export async function updateProductionStatus(
     if (startingProduction) {
       if (!current.songId) {
         return { kind: "MISSING_AUDIO" as const };
+      }
+
+      if (!current.song?.romanizedLyrics?.trim()) {
+        return { kind: "MISSING_LYRICS" as const };
       }
 
       audioAsset = await tx.audioAsset.findFirst({
@@ -291,6 +306,13 @@ export async function updateProductionStatus(
       const options: Prisma.InputJsonObject = {
         target_duration_seconds: 60,
         category: current.category,
+        romanized_lyrics: current.song?.romanizedLyrics?.trim() ?? "",
+        ...(current.song?.language
+          ? { language: current.song.language }
+          : {}),
+        ...(current.song?.moods[0]?.slug
+          ? { mood: current.song.moods[0].slug }
+          : {}),
         width: 720,
         height: 1280,
         fps: 30,
@@ -322,6 +344,9 @@ export async function updateProductionStatus(
     }
 
     return { kind: "UPDATED" as const };
+  }, {
+    maxWait: 10000,
+    timeout: 30000,
   });
 
   if (outcome.kind !== "UPDATED") {

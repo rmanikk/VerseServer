@@ -1,4 +1,5 @@
 import {
+  FlowAiJobStatus,
   FlowCategory,
   FlowProductionStatus,
   FlowRequestStatus,
@@ -163,6 +164,32 @@ export async function decideFlowReview(
       return { kind: "NOT_READY" as const };
     }
 
+    const latestJob =
+      action === "REJECT"
+        ? await tx.flowAiJob.findFirst({
+            where: { flowRequestId: requestId },
+            orderBy: { attempt: "desc" },
+            select: {
+              id: true,
+              attempt: true,
+              status: true,
+              audioBucketName: true,
+              audioObjectKey: true,
+              audioFilename: true,
+              audioContentType: true,
+              audioFileSizeBytes: true,
+              options: true,
+            },
+          })
+        : null;
+
+    if (
+      action === "REJECT" &&
+      (!latestJob || latestJob.status !== FlowAiJobStatus.COMPLETED)
+    ) {
+      return { kind: "NOT_READY" as const };
+    }
+
     const updated = await tx.flowRequest.updateMany({
       where: {
         id: requestId,
@@ -190,6 +217,26 @@ export async function decideFlowReview(
         data: {
           status: FlowStatus.PUBLISHED,
           publishedAt: new Date(),
+        },
+      });
+    } else if (latestJob) {
+      const nextAttempt = latestJob.attempt + 1;
+
+      await tx.flowAiJob.create({
+        data: {
+          flowRequestId: requestId,
+          parentJobId: latestJob.id,
+          attempt: nextAttempt,
+          idempotencyKey: `flow:${requestId}:attempt:${nextAttempt}`,
+          status: FlowAiJobStatus.PENDING,
+          stage: "pending",
+          progress: 0,
+          audioBucketName: latestJob.audioBucketName,
+          audioObjectKey: latestJob.audioObjectKey,
+          audioFilename: latestJob.audioFilename,
+          audioContentType: latestJob.audioContentType,
+          audioFileSizeBytes: latestJob.audioFileSizeBytes,
+          options: latestJob.options as Prisma.InputJsonValue,
         },
       });
     }

@@ -179,6 +179,7 @@ export async function updateProductionStatus(
         endSeconds: true,
         song: {
           select: {
+            lyrics: true,
             romanizedLyrics: true,
             language: true,
             moods: {
@@ -225,7 +226,7 @@ export async function updateProductionStatus(
         return { kind: "MISSING_AUDIO" as const };
       }
 
-      if (!current.song?.romanizedLyrics?.trim()) {
+      if (!current.song?.lyrics?.trim()) {
         return { kind: "MISSING_LYRICS" as const };
       }
 
@@ -306,7 +307,7 @@ export async function updateProductionStatus(
       const options: Prisma.InputJsonObject = {
         target_duration_seconds: 60,
         category: current.category,
-        romanized_lyrics: current.song?.romanizedLyrics?.trim() ?? "",
+        lyrics: current.song?.lyrics?.trim() ?? "",
         ...(current.song?.language
           ? { language: current.song.language }
           : {}),

@@ -42,6 +42,7 @@ type Song = {
   title: string;
   slug: string;
   description: string | null;
+  lyrics: string | null;
   romanizedLyrics: string | null;
   coverImageUrl: string | null;
   status: SongStatus;
@@ -217,6 +218,7 @@ function SearchableMultiSelect({
 type SongForm = {
   title: string;
   description: string;
+  lyrics: string;
   romanizedLyrics: string;
   durationSeconds: string;
   releaseDate: string;
@@ -233,6 +235,7 @@ type SongForm = {
 const emptyForm: SongForm = {
   title: "",
   description: "",
+  lyrics: "",
   romanizedLyrics: "",
   durationSeconds: "",
   releaseDate: "",
@@ -339,6 +342,7 @@ function toForm(song: Song): SongForm {
   return {
     title: song.title,
     description: song.description ?? "",
+    lyrics: song.lyrics ?? "",
     romanizedLyrics: song.romanizedLyrics ?? "",
     durationSeconds: song.durationSeconds
       ? String(song.durationSeconds)
@@ -663,7 +667,8 @@ export default function SongsPage() {
       const payload = {
         title: form.title.trim(),
         description: form.description.trim() || undefined,
-        romanizedLyrics: form.romanizedLyrics.trim(),
+        lyrics: form.lyrics.trim(),
+        romanizedLyrics: form.romanizedLyrics.trim() || undefined,
         durationSeconds: form.durationSeconds
           ? Number(form.durationSeconds)
           : undefined,
@@ -1224,7 +1229,20 @@ export default function SongsPage() {
                 </label>
 
                 <label className="songs-field songs-field-full">
-                  <span>Romanized lyrics *</span>
+                  <span>Original lyrics *</span>
+                  <textarea
+                    value={form.lyrics}
+                    onChange={(event) => updateForm("lyrics", event.target.value)}
+                    maxLength={20000}
+                    rows={8}
+                    required
+                    placeholder="Enter the original lyrics. Use Devanagari for Nepali and Hindi songs."
+                  />
+                  <small>These are the source lyrics VerseAI matches against the audio. For English songs, enter the English lyrics here.</small>
+                </label>
+
+                <label className="songs-field songs-field-full">
+                  <span>Romanized lyrics (optional)</span>
                   <textarea
                     value={form.romanizedLyrics}
                     onChange={(event) =>
@@ -1232,10 +1250,9 @@ export default function SongsPage() {
                     }
                     maxLength={30000}
                     rows={8}
-                    required
-                    placeholder="Enter complete lyrics using Roman/Latin letters..."
+                    placeholder="Optional: enter Romanized lyrics, or leave blank for VerseAI to generate them..."
                   />
-                  <small>Use Romanized lyrics for Nepali, Hindi, and English songs.</small>
+                  <small>Optional. VerseAI automatically generates Romanized display lyrics when this field is left blank.</small>
                 </label>
 
                 <label className="songs-field songs-field-full">

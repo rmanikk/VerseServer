@@ -12,7 +12,14 @@ export const createAdminSongSchema = z
   .object({
     title: z.string().trim().min(1).max(160),
     description: z.string().trim().max(3000).optional(),
-    romanizedLyrics: z.string().trim().min(1).max(30000),
+    lyrics: z.string().trim().min(1).max(20000),
+    romanizedLyrics: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim() === ""
+          ? undefined
+          : value,
+      z.string().trim().max(30000).optional(),
+    ),
     durationSeconds: z.number().int().positive().max(86400).optional(),
     releaseDate: z.string().datetime({ offset: true }).optional(),
     language: z.string().trim().min(2).max(35).optional(),
@@ -118,7 +125,14 @@ export const updateAdminSongSchema = z
   .object({
     title: z.string().trim().min(1).max(160).optional(),
     description: z.string().trim().max(3000).nullable().optional(),
-    romanizedLyrics: z.string().trim().min(1).max(30000).optional(),
+    lyrics: z.string().trim().min(1).max(20000).optional(),
+    romanizedLyrics: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim() === ""
+          ? undefined
+          : value,
+      z.string().trim().max(30000).optional(),
+    ),
     durationSeconds: z.number().int().positive().max(86400).nullable().optional(),
     releaseDate: z.string().datetime({ offset: true }).nullable().optional(),
     language: z.string().trim().min(2).max(35).nullable().optional(),

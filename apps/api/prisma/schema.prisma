@@ -190,7 +190,8 @@ model Song {
   title       String
   slug        String  @unique
   description      String? @db.Text
-  romanizedLyrics String? @db.Text
+  lyrics           String? @db.Text
+  romanizedLyrics  String? @db.Text
 
   durationSeconds Int?
   releaseDate     DateTime?

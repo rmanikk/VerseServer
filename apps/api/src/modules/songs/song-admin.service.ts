@@ -175,6 +175,7 @@ export async function listAdminSongs(input?: {
         title: true,
         slug: true,
         description: true,
+        lyrics: true,
         romanizedLyrics: true,
         coverImageKey: true,
         status: true,
@@ -282,6 +283,7 @@ export async function createAdminSong(input: CreateAdminSongInput) {
       title: input.title,
       slug,
       description: input.description ?? null,
+      lyrics: input.lyrics,
       romanizedLyrics: input.romanizedLyrics,
       durationSeconds: input.durationSeconds ?? null,
       releaseDate: input.releaseDate ? new Date(input.releaseDate) : null,
@@ -609,6 +611,7 @@ export async function bulkPublishAdminSongs(songIds: string[]) {
       },
       select: {
         id: true,
+        lyrics: true,
         romanizedLyrics: true,
         audioAssets: {
           where: {
@@ -634,12 +637,12 @@ export async function bulkPublishAdminSongs(songIds: string[]) {
     }
 
     const songsMissingLyrics = songs.filter(
-      (song) => !song.romanizedLyrics?.trim(),
+      (song) => !song.lyrics?.trim(),
     );
 
     if (songsMissingLyrics.length > 0) {
       throw new Error(
-        `${songsMissingLyrics.length} song(s) need Romanized lyrics before publishing. Nothing was published.`,
+        `${songsMissingLyrics.length} song(s) need original and Romanized lyrics before publishing. Nothing was published.`,
       );
     }
 
@@ -732,6 +735,7 @@ export async function updateAdminSong(
     title?: string;
     slug?: string;
     description?: string | null;
+    lyrics?: string;
     romanizedLyrics?: string;
     durationSeconds?: number | null;
     releaseDate?: Date | null;
@@ -759,6 +763,10 @@ export async function updateAdminSong(
 
   if (input.description !== undefined) {
     data.description = input.description;
+  }
+
+  if (input.lyrics !== undefined) {
+    data.lyrics = input.lyrics;
   }
 
   if (input.romanizedLyrics !== undefined) {
@@ -815,6 +823,7 @@ export async function updateAdminSong(
       slug: true,
       status: true,
       description: true,
+      lyrics: true,
       romanizedLyrics: true,
       durationSeconds: true,
       releaseDate: true,

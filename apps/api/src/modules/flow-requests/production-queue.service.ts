@@ -25,14 +25,9 @@ const ALLOWED_TRANSITIONS: Record<
 > = {
   WAITING_FOR_SONG: [],
   QUEUED: [FlowProductionStatus.IN_PRODUCTION],
-  IN_PRODUCTION: [
-    FlowProductionStatus.READY_FOR_REVIEW,
-    FlowProductionStatus.FAILED,
-  ],
-  READY_FOR_REVIEW: [
-    FlowProductionStatus.IN_PRODUCTION,
-    FlowProductionStatus.FAILED,
-  ],
+  IN_PRODUCTION: [FlowProductionStatus.FAILED],
+  // Only worker completion and the versioned review endpoints may enter or leave review.
+  READY_FOR_REVIEW: [],
   FAILED: [FlowProductionStatus.QUEUED],
   PUBLISHED: [],
 };

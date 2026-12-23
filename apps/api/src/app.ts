@@ -1,3 +1,4 @@
+import { audience } from "./modules/flow-catalogue/flow-engagement.routes.js";
 
 import express from "express";
 import cors from "cors";
@@ -36,6 +37,7 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/song-requests", songRequestRoutes);
 app.use("/api/v1/flow-requests", flowRequestRoutes);
 app.use("/api/v1/flows", flowCatalogueRoutes);
+app.use("/api/v1/versehana/flows", audience);
 app.use("/api/v1/artist-applications", artistApplicationRoutes);
 app.use("/api/v1/song-submissions", songSubmissionRoutes);
 app.use("/api/v1/songs", songRoutes);

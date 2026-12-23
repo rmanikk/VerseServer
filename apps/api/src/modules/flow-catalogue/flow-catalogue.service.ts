@@ -1,3 +1,5 @@
+import { lockVideo } from "./flow-cleanup.service.js";
+import { attemptHistory, sourceSong } from "../flow-reviews/flow-review.service.js";
 import { randomUUID } from "node:crypto";
 import {
   FlowCategory,
@@ -8,7 +10,6 @@ import { prisma } from "../../lib/prisma.js";
 import {
   createFlowVideoDownloadUrl,
   createFlowVideoUploadUrl,
-  deleteFlowVideoObject,
   getFlowVideoObjectMetadata,
 } from "../flow-videos/flow-video-storage.service.js";
 
@@ -81,23 +82,45 @@ export async function createAdminChoiceFlow(
     throw new Error("Uploaded MP4 metadata does not match the supplied file.");
   }
 
-  return prisma.flow.create({
-    data: {
-      title: input.title,
-      description: input.description ?? null,
-      category: FlowCategory.ADMIN_CHOICE,
-      status: FlowStatus.PUBLISHED,
-      videoObjectKey: input.objectKey,
-      videoContentType: "video/mp4",
-      videoFileSizeBytes: BigInt(metadata.contentLength),
-      videoDurationSeconds: input.durationSeconds ?? null,
-      createdByAdminId: adminId,
-      publishedAt: new Date(),
-    },
+  return prisma.$transaction(async tx => {
+    await lockVideo(tx, input.objectKey);
+    if (await tx.flowVideoCleanup.findUnique({ where: { objectKey: input.objectKey } })) {
+      throw new Error("This video key is retired. Upload a fresh MP4.");
+    }
+    return tx.flow.create({
+      data: {
+        title: input.title,
+        description: input.description ?? null,
+        category: FlowCategory.ADMIN_CHOICE,
+        status: FlowStatus.PUBLISHED,
+        videoObjectKey: input.objectKey,
+        videoContentType: "video/mp4",
+        videoFileSizeBytes: BigInt(metadata.contentLength),
+        videoDurationSeconds: input.durationSeconds ?? null,
+        createdByAdminId: adminId,
+        publishedAt: new Date(),
+      },
+    });
   });
 }
 
+export const counts = { select: { views: true, likes: true, comments: true } } as const;
+
+export function filters({ search, category }: { search?: string; category?: FlowCategory }): Prisma.FlowWhereInput {
+  const match = { contains: search?.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
+  return {
+    category,
+    ...(search && { OR: [
+      { title: match }, { song: { title: match } },
+      { song: { artists: { some: { artist: { name: match } } } } },
+      { flowRequest: { requestedTitle: match } }, { flowRequest: { requestedArtist: match } },
+    ] }),
+  };
+}
+
 export async function listCatalogueFlows(input: {
+  search?: string;
+  sort: "newest" | "oldest" | "views" | "likes" | "comments";
   category?: FlowCategory;
   status: "PUBLISHED" | "ARCHIVED";
   page: number;
@@ -105,13 +128,15 @@ export async function listCatalogueFlows(input: {
 }) {
   const where: Prisma.FlowWhereInput = {
     status: input.status,
-    ...(input.category ? { category: input.category } : {}),
+    ...filters(input),
   };
 
   const [flows, total] = await prisma.$transaction([
     prisma.flow.findMany({
       where,
       include: {
+        _count: counts,
+        song: sourceSong,
         flowRequest: {
           select: {
             id: true,
@@ -125,8 +150,11 @@ export async function listCatalogueFlows(input: {
         },
       },
       orderBy: [
-        { publishedAt: "desc" },
+        ...(["views", "likes", "comments"].includes(input.sort)
+          ? [{ [input.sort]: { _count: "desc" as const } }] : []),
+        { publishedAt: input.sort === "oldest" ? "asc" : "desc" },
         { createdAt: "desc" },
+        { id: "desc" },
       ],
       skip: (input.page - 1) * input.limit,
       take: input.limit,
@@ -135,13 +163,13 @@ export async function listCatalogueFlows(input: {
   ]);
 
   const results = await Promise.all(
-    flows.map(async (flow) => ({
+    flows.map(async ({ videoObjectKey, ...flow }) => ({
       ...flow,
       videoFileSizeBytes: flow.videoFileSizeBytes?.toString() ?? null,
       playbackUrl:
-        flow.videoObjectKey && flow.videoContentType
+        videoObjectKey && flow.videoContentType
           ? await createFlowVideoDownloadUrl({
-              objectKey: flow.videoObjectKey,
+              objectKey: videoObjectKey,
               contentType: flow.videoContentType,
             })
           : null,
@@ -159,12 +187,15 @@ export async function listCatalogueFlows(input: {
   };
 }
 
-export async function getCatalogueFlow(id: string) {
+export async function getCatalogueFlow(id: string, jobId?: string, download = false) {
   const flow = await prisma.flow.findUnique({
     where: { id },
     include: {
+      _count: counts,
+      song: sourceSong,
       flowRequest: {
         select: {
+          aiJobs: attemptHistory,
           id: true,
           requestedTitle: true,
           requestedArtist: true,
@@ -180,16 +211,30 @@ export async function getCatalogueFlow(id: string) {
 
   if (!flow) return null;
 
+  if (jobId && flow.flowRequest?.aiJobs[0]?.id !== jobId) return null;
+  const { videoObjectKey, ...details } = flow;
   const playbackUrl =
-    flow.videoObjectKey && flow.videoContentType
+    videoObjectKey && flow.videoContentType
       ? await createFlowVideoDownloadUrl({
-          objectKey: flow.videoObjectKey,
+          objectKey: videoObjectKey,
+          download,
           contentType: flow.videoContentType,
         })
       : null;
 
+  const [activity] = flow.status === "DRAFT" ? [] : await prisma.$queryRaw<
+    { uniqueViewers: number; recent: { kind: string; at: string }[] }[]
+  >`
+    SELECT (SELECT count(DISTINCT "userId")::int FROM "FlowView" WHERE "flowId"=${id}) AS "uniqueViewers",
+      (SELECT json_agg(events ORDER BY at DESC) FROM (
+        (SELECT 'View' AS kind, "createdAt" AS at FROM "FlowView" WHERE "flowId"=${id} ORDER BY 2 DESC LIMIT 5)
+        UNION ALL (SELECT 'Like', "createdAt" FROM "FlowLike" WHERE "flowId"=${id} ORDER BY 2 DESC LIMIT 5)
+        UNION ALL (SELECT 'Comment', "createdAt" FROM "FlowComment" WHERE "flowId"=${id} ORDER BY 2 DESC LIMIT 5)
+        ORDER BY 2 DESC LIMIT 5
+      ) events) AS recent`;
   return {
-    ...flow,
+    ...activity,
+    ...details,
     videoFileSizeBytes: flow.videoFileSizeBytes?.toString() ?? null,
     playbackUrl,
   };
@@ -207,7 +252,7 @@ export async function updateCatalogueFlow(
   if (!existing) throw new Error("Flow not found.");
 
   return prisma.flow.update({
-    where: { id },
+    where: { id, status: { in: ["ARCHIVED", "PUBLISHED"] } },
     data: input,
   });
 }
@@ -232,7 +277,7 @@ export async function setCatalogueFlowArchived(
   }
 
   return prisma.flow.update({
-    where: { id },
+    where: { id, status: existing.status },
     data: archived
       ? {
           status: FlowStatus.ARCHIVED,
@@ -245,33 +290,4 @@ export async function setCatalogueFlowArchived(
   });
 }
 
-export async function deleteAdminChoiceFlow(id: string) {
-  const flow = await prisma.flow.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      category: true,
-      flowRequestId: true,
-      videoObjectKey: true,
-    },
-  });
-
-  if (!flow) throw new Error("Flow not found.");
-
-  if (
-    flow.category !== FlowCategory.ADMIN_CHOICE ||
-    flow.flowRequestId !== null
-  ) {
-    throw new Error(
-      "Only manually created Admin Choice Flows can be permanently deleted. Pipeline content must be archived.",
-    );
-  }
-
-  await prisma.flow.delete({ where: { id } });
-
-  if (flow.videoObjectKey) {
-    await deleteFlowVideoObject(flow.videoObjectKey);
-  }
-
-  return { id };
-}
+export { deleteCatalogueFlow } from "./flow-cleanup.service.js";

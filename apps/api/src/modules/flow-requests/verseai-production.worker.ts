@@ -166,7 +166,7 @@ async function markJobFailed(jobId: string, message: string): Promise<void> {
           ],
         },
       },
-      select: { flowRequestId: true },
+      select: { flowRequestId: true, attempt: true },
     });
 
     if (!ownedJob) return;
@@ -199,6 +199,7 @@ async function markJobFailed(jobId: string, message: string): Promise<void> {
     await tx.flowRequest.updateMany({
       where: {
         id: ownedJob.flowRequestId,
+        aiJobs: { none: { attempt: { gt: ownedJob.attempt } } },
         status: FlowRequestStatus.APPROVED,
         productionStatus: FlowProductionStatus.IN_PRODUCTION,
       },
@@ -461,38 +462,15 @@ async function processJob(
     throwIfStopping(shouldStop);
 
     await prisma.$transaction(async (tx) => {
-      const current = await tx.flowRequest.findUnique({
-        where: { id: job.flowRequestId },
-        select: { status: true, productionStatus: true },
-      });
-
-      if (
-        !current ||
-        current.status !== FlowRequestStatus.APPROVED ||
-        current.productionStatus !== FlowProductionStatus.IN_PRODUCTION
-      ) {
-        throw new Error("Flow request is no longer in the expected production state.");
-      }
-
-      const flowUpdated = await tx.flow.updateMany({
-        where: { flowRequestId: job.flowRequestId },
-        data: {
-          videoObjectKey: objectKey,
-          videoContentType: "video/mp4",
-          videoFileSizeBytes: BigInt(video.length),
-        },
-      });
-
-      if (flowUpdated.count !== 1) {
-        throw new Error("The Flow record was not available for the completed video.");
-      }
-
+      // Lock the attempt before the request, as in review and cancellation.
+      // Roll back the entire completion if this worker has been superseded.
       const completed = await tx.flowAiJob.updateMany({
         where: {
           id: job.id,
           workerId: WORKER_ID,
           leaseExpiresAt: { gt: new Date() },
           status: FlowAiJobStatus.DOWNLOADING,
+          reviewAccepted: null,
         },
         data: {
           status: FlowAiJobStatus.COMPLETED,
@@ -511,10 +489,30 @@ async function processJob(
         throw new WorkerLeaseLostError();
       }
 
-      await tx.flowRequest.update({
-        where: { id: job.flowRequestId },
+      const advanced = await tx.flowRequest.updateMany({
+        where: {
+          id: job.flowRequestId,
+          status: FlowRequestStatus.APPROVED,
+          productionStatus: FlowProductionStatus.IN_PRODUCTION,
+          aiJobs: { none: { attempt: { gt: job.attempt } } },
+        },
         data: { productionStatus: FlowProductionStatus.READY_FOR_REVIEW },
       });
+      if (advanced.count !== 1) throw new WorkerLeaseLostError();
+
+      const flowUpdated = await tx.flow.updateMany({
+        where: { flowRequestId: job.flowRequestId, status: "DRAFT" },
+        data: {
+          videoObjectKey: objectKey,
+          videoDurationSeconds: job.videoDurationSeconds,
+          videoContentType: "video/mp4",
+          videoFileSizeBytes: BigInt(video.length),
+        },
+      });
+
+      if (flowUpdated.count !== 1) {
+        throw new Error("The Flow record was not available for the completed video.");
+      }
     });
 
     try {

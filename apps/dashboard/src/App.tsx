@@ -51,7 +51,7 @@ function pageHash(page: string) {
 }
 
 function currentPage() {
-  return pages.find((page) => pageHash(page) === window.location.hash) ?? "Overview";
+  return pages.find((page) => pageHash(page) === window.location.hash.split("?")[0]) ?? "Overview";
 }
 
 function App() {

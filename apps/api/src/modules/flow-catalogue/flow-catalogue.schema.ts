@@ -1,9 +1,11 @@
 import { z } from "zod";
 
-const categories = ["GLOBAL", "NEPALI", "HINDI", "ADMIN_CHOICE"] as const;
+import { FlowCategory } from "../../generated/prisma/client.js";
 
 export const flowCatalogueListSchema = z.object({
-  category: z.enum(categories).optional(),
+  category: z.enum(FlowCategory).optional(),
+  search: z.string().trim().max(160).optional(),
+  sort: z.enum(["newest", "oldest", "views", "likes", "comments"]).default("newest"),
   status: z.enum(["PUBLISHED", "ARCHIVED"]).default("PUBLISHED"),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),

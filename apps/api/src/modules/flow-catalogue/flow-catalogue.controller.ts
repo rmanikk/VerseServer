@@ -1,3 +1,4 @@
+import { FlowCategory } from "../../generated/prisma/client.js";
 import type { Response } from "express";
 import type { AdminRequest } from "../../middleware/admin-auth.middleware.js";
 import {
@@ -8,7 +9,7 @@ import {
 } from "./flow-catalogue.schema.js";
 import {
   createAdminChoiceFlow,
-  deleteAdminChoiceFlow,
+  deleteCatalogueFlow,
   getCatalogueFlow,
   issueAdminChoiceUploadUrl,
   listCatalogueFlows,
@@ -39,6 +40,7 @@ export async function listPublishedFlows(req: AdminRequest, res: Response) {
       success: true,
       data: result.flows,
       pagination: result.pagination,
+      categories: Object.values(FlowCategory),
     });
   } catch (error) {
     return res.status(500).json({
@@ -61,7 +63,11 @@ export async function showPublishedFlow(req: AdminRequest, res: Response) {
   }
 
   try {
-    const flow = await getCatalogueFlow(id);
+    const flow = await getCatalogueFlow(
+      id,
+      typeof req.query.jobId === "string" ? req.query.jobId : undefined,
+      req.query.download === "1",
+    );
 
     if (!flow) {
       return res.status(404).json({
@@ -141,7 +147,7 @@ export async function createAdminChoice(
     return res.status(201).json({
       success: true,
       message: "Admin Choice Flow published successfully.",
-      data: flow,
+      data: { ...flow, videoFileSizeBytes: flow.videoFileSizeBytes?.toString() ?? null },
     });
   } catch (error) {
     const message = error instanceof Error
@@ -190,7 +196,7 @@ export async function updatePublishedFlow(
     return res.json({
       success: true,
       message: "Flow details updated.",
-      data: flow,
+      data: { ...flow, videoFileSizeBytes: flow.videoFileSizeBytes?.toString() ?? null },
     });
   } catch (error) {
     const message = error instanceof Error
@@ -223,7 +229,7 @@ export async function archivePublishedFlow(
     return res.json({
       success: true,
       message: "Flow archived.",
-      data: flow,
+      data: { ...flow, videoFileSizeBytes: flow.videoFileSizeBytes?.toString() ?? null },
     });
   } catch (error) {
     const message = error instanceof Error
@@ -256,7 +262,7 @@ export async function restoreArchivedFlow(
     return res.json({
       success: true,
       message: "Flow restored to Published Flows.",
-      data: flow,
+      data: { ...flow, videoFileSizeBytes: flow.videoFileSizeBytes?.toString() ?? null },
     });
   } catch (error) {
     const message = error instanceof Error
@@ -270,7 +276,7 @@ export async function restoreArchivedFlow(
   }
 }
 
-export async function permanentlyDeleteAdminChoice(
+export async function permanentlyDeleteFlow(
   req: AdminRequest,
   res: Response,
 ) {
@@ -284,11 +290,11 @@ export async function permanentlyDeleteAdminChoice(
   }
 
   try {
-    const result = await deleteAdminChoiceFlow(id);
+    const result = await deleteCatalogueFlow(id);
 
     return res.json({
       success: true,
-      message: "Admin Choice Flow deleted.",
+      message: "Flow permanently deleted.",
       data: result,
     });
   } catch (error) {

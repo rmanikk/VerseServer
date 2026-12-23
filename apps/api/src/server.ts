@@ -1,3 +1,4 @@
+import { startCleanup } from "./modules/flow-catalogue/flow-cleanup.service.js";
 
 import app from "./app.js";
 import { env } from "./config/env.js";
@@ -7,6 +8,7 @@ import { startVerseAiProductionWorker } from "./modules/flow-requests/verseai-pr
 async function startServer() {
   try {
     await prisma.$connect();
+    const stopCleanup = startCleanup();
 
     const stopVerseAiWorker = env.VERSEAI_WORKER_ENABLED
       ? startVerseAiProductionWorker()
@@ -33,6 +35,7 @@ async function startServer() {
         }
 
         try {
+          stopCleanup();
           await stopVerseAiWorker();
           await prisma.$disconnect();
           console.log("Database disconnected.");

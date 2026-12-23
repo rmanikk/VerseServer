@@ -145,7 +145,11 @@ export async function getUserFlowRequests(
   ]);
 
   return {
-    requests,
+    requests: requests.map(request => ({
+      ...request,
+      flow: request.status === "COMPLETED" && request.productionStatus === "PUBLISHED"
+        && request.flow?.status === "PUBLISHED" ? request.flow : null,
+    })),
     pagination: {
       page,
       limit,

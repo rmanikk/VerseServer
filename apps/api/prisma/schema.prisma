@@ -436,6 +436,7 @@ model Admin {
   reviewedSongSubmissions    SongSubmission[]    @relation("SongSubmissionReviewer")
   reviewedSongRequests       SongRequest[]       @relation("SongRequestReviewer")
   reviewedFlowRequests       FlowRequest[]       @relation("FlowRequestReviewer")
+  reviewedVideos             FlowAiJob[]         @relation("FlowVideoReviewer")
   createdFlows               Flow[]              @relation("FlowCreator")
 
   createdAt DateTime @default(now())
@@ -543,6 +544,13 @@ model FlowAiJob {
   completedAt    DateTime?
   acknowledgedAt DateTime?
 
+  // One immutable review per generated MP4. A revision is a separate job.
+  reviewAccepted    Boolean?
+  reviewReason      String?   @db.Text
+  reviewedAt        DateTime?
+  reviewedByAdminId String?
+  reviewedByAdmin   Admin?    @relation("FlowVideoReviewer", fields: [reviewedByAdminId], references: [id], onDelete: Restrict)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -550,6 +558,8 @@ model FlowAiJob {
   @@index([status, nextRetryAt])
   @@index([leaseExpiresAt])
   @@index([flowRequestId, createdAt])
+  @@index([reviewedByAdminId])
+  @@index([videoObjectKey])
 }
 
 // ==========================================
@@ -588,8 +598,61 @@ model Flow {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  likes FlowLike[]
+  comments FlowComment[]
+  views FlowView[]
+
+  @@index([status, publishedAt, id])
+  @@index([videoObjectKey])
   @@index([category, status, createdAt])
   @@index([songId])
   @@index([createdByAdminId])
   @@index([publishedAt])
+}
+
+// userId is the stable subject asserted by the authenticated VerseHana service.
+model FlowLike {
+  flowId String
+  flow Flow @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  userId String
+  createdAt DateTime @default(now())
+
+  @@id([flowId, userId])
+  @@index([createdAt, flowId])
+  @@index([flowId, createdAt])
+}
+
+model FlowComment {
+  id String @id @default(cuid())
+  flowId String
+  flow Flow @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  userId String
+  displayName String
+  body String @db.VarChar(2000)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt, id])
+  @@index([flowId, createdAt, id])
+}
+
+model FlowView {
+  flowId String
+  flow Flow @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  userId String
+  day DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@id([flowId, userId, day])
+  @@index([createdAt, flowId])
+  @@index([flowId, createdAt])
+}
+
+// Also prevents replaying a previously deleted Admin Choice upload.
+model FlowVideoCleanup {
+  objectKey String @id
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  deletedAt DateTime?
+
+  @@index([deletedAt, nextAttemptAt])
 }

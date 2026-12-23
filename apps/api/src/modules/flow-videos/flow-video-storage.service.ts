@@ -76,6 +76,7 @@ export async function createFlowVideoUploadUrl({
 }
 
 interface CreateFlowVideoDownloadUrlInput {
+  download?: boolean;
   objectKey: string;
   contentType: string;
   expiresInSeconds?: number;
@@ -85,6 +86,7 @@ interface CreateFlowVideoDownloadUrlInput {
  * Generate a temporary signed URL for video playback.
  */
 export async function createFlowVideoDownloadUrl({
+  download = false,
   objectKey,
   contentType,
   expiresInSeconds = 300,
@@ -97,7 +99,7 @@ export async function createFlowVideoDownloadUrl({
     Bucket: env.B2_FLOWS_BUCKET_NAME,
     Key: objectKey,
     ResponseContentType: contentType,
-    ResponseContentDisposition: "inline",
+    ResponseContentDisposition: download ? 'attachment; filename="VerseFlow.mp4"' : "inline",
   });
 
   return getSignedUrl(flowVideoB2Client, command, {

@@ -24,6 +24,7 @@ import {
 import {
   listReadyForReview,
   reviewReadyFlow,
+  publishReadyFlow,
 } from "../flow-reviews/flow-review.controller.js";
 
 const router = Router();
@@ -35,6 +36,7 @@ router.get("/my-requests", requireVerseHanaService, listMyFlowRequests);
 // Admin Ready for Review routes
 router.get("/ready-for-review", requireAdmin, listReadyForReview);
 router.patch("/:id/review-decision", requireAdmin, reviewReadyFlow);
+router.patch("/:id/publish", requireAdmin, publishReadyFlow);
 
 // Admin production queue routes
 router.get("/production-queue", requireAdmin, listProductionQueue);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   ListChecks,
   RefreshCw,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -117,7 +118,13 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-export default function ProductionQueuePage() {
+export default function ProductionQueuePage({ flowCreated }: { flowCreated: boolean }) {
+  const showNewest = useRef(flowCreated);
+  const [revision, setRevision] = useState(0);
+  function refreshQueue() {
+    setRevision((value) => value + 1);
+  }
+
   const [status, setStatus] = useState<QueueStatus>("ALL");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<QueueResponse | null>(null);
@@ -128,7 +135,9 @@ export default function ProductionQueuePage() {
 
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(
+    flowCreated ? "Flow created successfully and added to the Production Queue." : "",
+  );
 
   const loadQueue = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -154,6 +163,15 @@ export default function ProductionQueuePage() {
           pagination?: Pagination;
           counts?: Partial<QueueCounts>;
         };
+
+        // The queue is oldest first. Also recover when the last row on a page is removed.
+        const lastPage = Math.max(1, paginated.pagination?.totalPages ?? 1);
+        const target = showNewest.current ? lastPage : Math.min(page, lastPage);
+        showNewest.current = false;
+        if (target !== page) {
+          setPage(target);
+          return;
+        }
 
         setResult({
           data: response.data,
@@ -190,9 +208,10 @@ export default function ProductionQueuePage() {
     void loadQueue(controller.signal);
 
     return () => controller.abort();
-  }, [loadQueue]);
+  }, [loadQueue, revision]);
 
   function changeFilter(nextStatus: QueueStatus) {
+    showNewest.current = false;
     setStatus(nextStatus);
     setPage(1);
     setSelected(null);
@@ -264,7 +283,7 @@ export default function ProductionQueuePage() {
           : `Production status updated to ${formatStatus(nextStatus)}.`,
       );
 
-      await loadQueue();
+      refreshQueue();
     } catch (err) {
       const message =
         err instanceof ApiError && err.status === 409
@@ -284,11 +303,14 @@ export default function ProductionQueuePage() {
   }
 
 
-  async function rejectQueuedRequest(request: FlowRequest) {
-    if (updating || request.productionStatus !== "QUEUED") return;
+  async function removeFromQueue(request: FlowRequest) {
+    const failed = request.productionStatus === "FAILED";
+    if (updating || (!failed && request.productionStatus !== "QUEUED")) return;
 
     const confirmed = window.confirm(
-      `Reject "${request.requestedTitle}"? It will be removed from the production queue.`,
+      failed
+        ? `Remove "${request.requestedTitle}" from the Production Queue? Its production history will be retained.`
+        : `Reject "${request.requestedTitle}"? It will be removed from the production queue.`,
     );
 
     if (!confirmed) return;
@@ -299,17 +321,23 @@ export default function ProductionQueuePage() {
     setNotice("");
 
     try {
-      await apiRequest(
-        `/api/v1/flow-requests/${encodeURIComponent(request.id)}/reject`,
+      const action = failed ? "remove-from-queue" : "reject";
+      const response = await apiRequest(
+        `/api/v1/flow-requests/${encodeURIComponent(request.id)}/${action}`,
         { method: "PATCH" },
       );
 
-      setSelected(null);
-      setNotice(`"${request.requestedTitle}" was rejected and removed from the queue.`);
-      await loadQueue();
+      if (!response?.success) throw new Error(response?.message || "Unable to remove this request.");
+
+      setSelected((current) => current?.id === request.id ? null : current);
+      setNotice(failed
+        ? "Flow removed from the Production Queue successfully."
+        : `"${request.requestedTitle}" was rejected and removed from the queue.`);
+
+      refreshQueue();
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "Unable to reject this request.";
+        err instanceof Error ? err.message : "Unable to remove this request.";
 
       if (selected?.id === request.id) {
         setActionError(message);
@@ -319,6 +347,25 @@ export default function ProductionQueuePage() {
     } finally {
       setUpdating(false);
     }
+  }
+
+  function queueRemovalButton(request: FlowRequest) {
+    const failed = request.productionStatus === "FAILED";
+    if (!failed && request.productionStatus !== "QUEUED") return null;
+
+    return (
+      <button
+        className="flow-queue-row-danger"
+        disabled={updating}
+        onClick={() => void removeFromQueue(request)}
+        title={failed ? "Remove from Production Queue" : "Reject queued request"}
+        aria-label={failed
+          ? `Remove ${request.requestedTitle} from Production Queue`
+          : `Reject ${request.requestedTitle}`}
+      >
+        {failed ? <Trash2 size={17} /> : <X size={17} />}
+      </button>
+    );
   }
 
   const requests = result?.data ?? [];
@@ -349,7 +396,7 @@ export default function ProductionQueuePage() {
 
         <button
           className="flow-refresh-button"
-          onClick={() => void loadQueue()}
+          onClick={refreshQueue}
           disabled={loading}
         >
           <RefreshCw size={15} className={loading ? "flow-queue-spin" : ""} />
@@ -371,7 +418,7 @@ export default function ProductionQueuePage() {
         <div className="flow-request-error" role="alert">
           <AlertCircle size={17} />
           <span>{error}</span>
-          <button onClick={() => void loadQueue()}>Retry</button>
+          <button onClick={refreshQueue}>Retry</button>
         </div>
       )}
 
@@ -503,18 +550,7 @@ export default function ProductionQueuePage() {
                         </button>
                       )}
 
-                      {request.productionStatus === "QUEUED" && (
-                        <button
-                          className="flow-queue-fail-button"
-                          disabled={updating}
-                          onClick={() => void rejectQueuedRequest(request)}
-                          title="Reject queued request"
-                          aria-label={`Reject ${request.requestedTitle}`}
-                        >
-                          <X size={14} />
-                          Reject
-                        </button>
-                      )}
+                      {queueRemovalButton(request)}
                     </div>
                   </td>
                 </tr>
@@ -541,7 +577,7 @@ export default function ProductionQueuePage() {
           </button>
 
           <span>
-            Page {pagination?.page ?? page} of {pagination?.totalPages ?? 1}
+            Page {pagination?.page ?? page} of {Math.max(1, pagination?.totalPages ?? 1)}
           </span>
 
           <button
@@ -765,16 +801,7 @@ export default function ProductionQueuePage() {
                     </button>
                   )}
 
-                  {selected.productionStatus === "QUEUED" && (
-                    <button
-                      className="flow-queue-fail-button"
-                      disabled={updating}
-                      onClick={() => void rejectQueuedRequest(selected)}
-                    >
-                      <X size={16} />
-                      Reject Request
-                    </button>
-                  )}
+                  {queueRemovalButton(selected)}
 
                   {selected.productionStatus === "IN_PRODUCTION" && (
                     <button

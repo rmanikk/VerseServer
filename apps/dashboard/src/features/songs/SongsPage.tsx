@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Archive,
   Check,
@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 
-import { apiRequest } from "../../lib/api";
+import { apiRequest, type ApiResponse } from "../../lib/api";
 import BulkSongUploader from "./BulkSongUploader";
 import "./SongsPage.css";
 
@@ -363,6 +363,16 @@ function toForm(song: Song): SongForm {
   };
 }
 
+const statusFilters = [
+  ["ALL", "ALL"],
+  ["DRAFT", "DRAFT"],
+  ["APPROVED", "ACTIVE"],
+  ["ARCHIVED", "ARCHIVED"],
+] as const;
+
+type SongCounts = { total: number; published: number; drafts: number; archived: number };
+type SongPagination = { total: number; totalPages: number };
+
 export default function SongsPage() {
   const [songs, setSongs] = useState<Song[]>([]);
   const [metadata, setMetadata] = useState<MetadataOptions>({
@@ -378,7 +388,14 @@ export default function SongsPage() {
   const [notice, setNotice] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("ALL");
+  const [status, setStatus] = useState<SongStatus | "ALL">("ALL");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<SongPagination>({ total: 0, totalPages: 0 });
+  const [counts, setCounts] = useState<SongCounts>({ total: 0, published: 0, drafts: 0, archived: 0 });
+  const [revision, setRevision] = useState(0);
+  const [deleteTarget, setDeleteTarget] = useState<Song | null>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+
   const [formOpen, setFormOpen] = useState(false);
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
   const [editingSong, setEditingSong] = useState<Song | null>(null);
@@ -388,13 +405,22 @@ export default function SongsPage() {
   const [selectedDraftIds, setSelectedDraftIds] = useState<string[]>([]);
   const [publishingDrafts, setPublishingDrafts] = useState(false);
 
-  const loadSongs = useCallback(async () => {
+  function refreshSongs() {
+    setRevision((value) => value + 1);
+  }
+
+  function applySearch() {
+    setPage(1);
+    setSearch(searchInput);
+  }
+
+  const loadSongs = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setError("");
 
     try {
       const params = new URLSearchParams({
-        page: "1",
+        page: String(page),
         limit: "100",
       });
 
@@ -403,9 +429,24 @@ export default function SongsPage() {
 
       const response = await apiRequest<Song[]>(
         `/api/v1/songs/admin?${params.toString()}`,
-      );
+        { signal },
+      ) as ApiResponse<Song[]> & { pagination?: SongPagination; counts?: SongCounts };
+      if (signal.aborted) return;
 
       const loadedSongs = response.data ?? [];
+      const pagination = response.pagination ?? { total: loadedSongs.length, totalPages: 1 };
+      const lastPage = Math.max(1, pagination.totalPages);
+      if (page > lastPage) {
+        setPage(lastPage);
+        return;
+      }
+      setPagination(pagination);
+      setCounts(response.counts ?? {
+        total: pagination.total,
+        published: loadedSongs.filter((song) => song.status === "APPROVED").length,
+        drafts: loadedSongs.filter((song) => song.status === "DRAFT").length,
+        archived: loadedSongs.filter((song) => song.status === "ARCHIVED").length,
+      });
       setSongs(loadedSongs);
 
       const eligibleDraftIds = new Set(
@@ -422,13 +463,14 @@ export default function SongsPage() {
         current.filter((id) => eligibleDraftIds.has(id)),
       );
     } catch (err) {
+      if (signal.aborted) return;
       setError(
         err instanceof Error ? err.message : "Could not load the song catalogue.",
       );
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  }, [search, status]);
+  }, [page, search, status]);
 
   const loadMetadata = useCallback(async () => {
     setMetadataLoading(true);
@@ -450,8 +492,10 @@ export default function SongsPage() {
   }, []);
 
   useEffect(() => {
-    void loadSongs();
-  }, [loadSongs]);
+    const controller = new AbortController();
+    void loadSongs(controller.signal);
+    return () => controller.abort();
+  }, [loadSongs, revision]);
 
   useEffect(() => {
     void loadMetadata();
@@ -472,16 +516,6 @@ export default function SongsPage() {
   const displayedCoverPreview =
     coverPreviewUrl ||
     (!form.removeCover ? editingSong?.coverImageUrl ?? null : null);
-
-  const counts = useMemo(
-    () => ({
-      total: songs.length,
-      published: songs.filter((song) => song.status === "APPROVED").length,
-      drafts: songs.filter((song) => song.status === "DRAFT").length,
-      archived: songs.filter((song) => song.status === "ARCHIVED").length,
-    }),
-    [songs],
-  );
 
   const openCreateForm = () => {
     setEditingSong(null);
@@ -737,7 +771,7 @@ export default function SongsPage() {
             ? "Song and cover artwork updated successfully."
             : "Song details updated successfully.",
       );
-      await loadSongs();
+      refreshSongs();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not save this song.",
@@ -770,7 +804,7 @@ export default function SongsPage() {
 
       setSelectedDraftIds([]);
       setNotice(`${response.data.publishedCount} song(s) published successfully.`);
-      await loadSongs();
+      refreshSongs();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not publish the selected drafts.",
@@ -805,7 +839,7 @@ export default function SongsPage() {
           ? "Song archived successfully."
           : "Song restored successfully.",
       );
-      await loadSongs();
+      refreshSongs();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : `Could not ${action} this song.`,
@@ -814,24 +848,24 @@ export default function SongsPage() {
   };
 
   const permanentlyDeleteSong = async (song: Song) => {
-    const confirmed = window.confirm(
-      `Permanently delete "${song.title}"? This removes its stored audio and artwork. Songs with submission history or active production requests are protected.`,
-    );
-
-    if (!confirmed) return;
-
+    if (deletingSongId) return;
+    deleteDialog.current?.close();
     setError("");
     setNotice("");
     setDeletingSongId(song.id);
 
     try {
-      await apiRequest(
+      const response = await apiRequest<{ cleanupFailed?: boolean }>(
         `/api/v1/songs/admin/${encodeURIComponent(song.id)}`,
         { method: "DELETE" },
       );
 
-      setNotice(`"${song.title}" was permanently deleted.`);
-      await loadSongs();
+      if (!response?.success) throw new Error(response?.message || "Could not delete this song.");
+      setSongs((current) => current.filter((item) => item.id !== song.id));
+      setNotice(response.data?.cleanupFailed
+        ? "Song permanently deleted. Some storage objects could not be cleaned up."
+        : "Song permanently deleted.");
+      refreshSongs();
     } catch (err) {
       setError(
         err instanceof Error
@@ -851,18 +885,18 @@ export default function SongsPage() {
           onClose={() => setBulkUploadOpen(false)}
           onComplete={() => {
             setBulkUploadOpen(false);
-            void loadSongs();
+            refreshSongs();
           }}
         />
       )}
 
       <div className="songs-summary">
         <article>
-          <span>Loaded songs</span>
+          <span>Matching songs</span>
           <strong>{counts.total}</strong>
         </article>
         <article>
-          <span>Published</span>
+          <span>Active</span>
           <strong>{counts.published}</strong>
         </article>
         <article>
@@ -882,38 +916,41 @@ export default function SongsPage() {
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") setSearch(searchInput);
+              if (event.key === "Enter") applySearch();
             }}
             placeholder="Search songs or artists..."
           />
           <button
             type="button"
             aria-label="Search songs"
-            onClick={() => setSearch(searchInput)}
+            onClick={applySearch}
           >
             Search
           </button>
         </div>
 
-        <div className="songs-toolbar-actions">
-          <select
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
-            aria-label="Filter by status"
-          >
-            <option value="ALL">All statuses</option>
-            <option value="DRAFT">Draft</option>
-            <option value="PENDING_REVIEW">Pending review</option>
-            <option value="APPROVED">Published</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="ARCHIVED">Archived</option>
-          </select>
+        <div className="songs-filters" role="group" aria-label="Filter by status">
+          {statusFilters.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={status === value}
+              onClick={() => {
+                applySearch();
+                setStatus(value);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
+        <div className="songs-toolbar-actions">
           <button
             type="button"
             className="songs-refresh"
             onClick={() => {
-              void loadSongs();
+              refreshSongs();
               void loadMetadata();
             }}
             title="Refresh catalogue"
@@ -1113,8 +1150,11 @@ export default function SongsPage() {
                           className="song-delete-action"
                           title="Permanently delete song"
                           aria-label={`Permanently delete ${song.title}`}
-                          disabled={deletingSongId === song.id}
-                          onClick={() => void permanentlyDeleteSong(song)}
+                          disabled={deletingSongId !== null}
+                          onClick={() => {
+                            setDeleteTarget(song);
+                            deleteDialog.current?.showModal();
+                          }}
                         >
                           {deletingSongId === song.id ? (
                             <LoaderCircle className="songs-spinner" size={16} />
@@ -1134,12 +1174,44 @@ export default function SongsPage() {
 
       <div className="songs-table-footer">
         <span>
-          Showing {songs.length} song{songs.length === 1 ? "" : "s"} from the current result set
+          Showing {songs.length} of {pagination.total} songs
         </span>
+        {pagination.totalPages > 1 && (
+          <div className="songs-filters">
+            <button disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+            Page {page} of {pagination.totalPages}
+            <button disabled={loading || page >= pagination.totalPages} onClick={() => setPage(page + 1)}>Next</button>
+          </div>
+        )}
         <span>
           <ShieldCheck size={14} /> Connected to VerseServer API
         </span>
       </div>
+
+      <dialog
+        ref={deleteDialog}
+        className="songs-modal song-delete-dialog"
+        aria-labelledby="song-delete-title"
+        onClose={() => setDeleteTarget(null)}
+      >
+        <div className="songs-modal-header">
+          <div>
+            <h3 id="song-delete-title">Delete Song Permanently?</h3>
+            <p>Are you sure you want to permanently delete "{deleteTarget?.title}"? This action cannot be undone.</p>
+          </div>
+        </div>
+        <div className="songs-form-footer">
+          <button className="songs-cancel-button" onClick={() => deleteDialog.current?.close()}>
+            Cancel
+          </button>
+          <button
+            className="songs-submit-button"
+            onClick={() => deleteTarget && void permanentlyDeleteSong(deleteTarget)}
+          >
+            Delete Permanently
+          </button>
+        </div>
+      </dialog>
 
       {formOpen && (
         <div className="songs-modal-backdrop" role="presentation">

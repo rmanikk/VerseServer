@@ -36,6 +36,7 @@
 
 .songs-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
@@ -45,7 +46,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(440px, 100%);
+  flex: 1 1 250px;
+  max-width: 440px;
   min-height: 42px;
   padding: 0 10px 0 13px;
   color: var(--muted, #91a0aa);
@@ -80,13 +82,49 @@
   cursor: pointer;
 }
 
+.songs-filters {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.songs-filters button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid #263442;
+  border-radius: 9px;
+  color: #aebbc9;
+  background: #111a25;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.songs-filters button:hover {
+  border-color: #35c9bc;
+  color: #35c9bc;
+}
+
+.songs-filters button[aria-pressed="true"] {
+  border-color: #35c9bc;
+  color: #07191b;
+  background: #35c9bc;
+}
+
+.songs-filters button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .songs-toolbar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 9px;
 }
 
-.songs-toolbar-actions select,
 .songs-field input,
 .songs-field select,
 .songs-field textarea {
@@ -100,15 +138,6 @@
   font: inherit;
 }
 
-.songs-toolbar-actions select {
-  width: auto;
-  min-width: 145px;
-  height: 42px;
-  padding: 0 12px;
-  font-size: 12px;
-}
-
-.songs-toolbar-actions select option,
 .songs-field select option {
   color: #f2f7f8;
   background: #101c24;
@@ -686,6 +715,8 @@
   }
 
   .songs-search {
+    flex: none;
+    max-width: none;
     width: 100%;
     box-sizing: border-box;
   }
@@ -710,10 +741,6 @@
 
   .songs-toolbar-actions {
     flex-wrap: wrap;
-  }
-
-  .songs-toolbar-actions select {
-    flex: 1;
   }
 
   .songs-modal-backdrop {
@@ -1190,4 +1217,26 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+.song-delete-dialog:not([open]) {
+  display: none;
+}
+
+.song-delete-dialog {
+  width: min(460px, 92vw);
+  padding: 0;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+
+.song-delete-dialog::backdrop {
+  background: rgba(2, 9, 13, 0.78);
+  backdrop-filter: blur(7px);
+}
+
+.song-delete-dialog .songs-submit-button {
+  color: #fff;
+  border-color: #dc414e;
+  background: #b82e40;
 }

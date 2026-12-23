@@ -10,6 +10,7 @@ import { env } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
 import { b2Client } from "../../services/b2-storage.service.js";
 import {
+  deleteFlowVideoObject,
   getFlowVideoObjectMetadata,
   uploadFlowVideoBuffer,
 } from "../flow-videos/flow-video-storage.service.js";
@@ -234,6 +235,8 @@ async function submitJob(job: {
     job.audioFilename,
   );
 
+  // Deletion can revoke ownership while the audio is downloading.
+  await renewLease(job.id);
   const response = await verseAiRequest("/v1/jobs", {
     method: "POST",
     headers: { "Idempotency-Key": job.idempotencyKey },
@@ -299,6 +302,23 @@ async function acknowledgeJob(verseAiJobId: string): Promise<void> {
   }
 }
 
+// A cancellation can commit while B2 is accepting the worker's upload.
+// Only remove this attempt's unlinked video from the dedicated Flow bucket.
+async function cleanCancelledUpload(jobId: string, objectKey: string) {
+  if (env.B2_FLOWS_BUCKET_NAME === env.B2_BUCKET_NAME) return;
+  const job = await prisma.flowAiJob.findUnique({
+    where: { id: jobId },
+    select: { status: true },
+  });
+  if (job?.status !== FlowAiJobStatus.CANCELLED) return;
+
+  const [flow, attempt] = await Promise.all([
+    prisma.flow.findFirst({ where: { videoObjectKey: objectKey }, select: { id: true } }),
+    prisma.flowAiJob.findFirst({ where: { videoObjectKey: objectKey }, select: { id: true } }),
+  ]);
+  if (!flow && !attempt) await deleteFlowVideoObject(objectKey);
+}
+
 async function processJob(
   jobId: string,
   shouldStop: () => boolean,
@@ -306,6 +326,7 @@ async function processJob(
   const job = await prisma.flowAiJob.findUnique({ where: { id: jobId } });
   if (!job) return;
 
+  let uploadedKey: string | undefined;
   try {
     throwIfStopping(shouldStop);
 
@@ -423,6 +444,7 @@ async function processJob(
       body: video,
       contentType: "video/mp4",
     });
+    uploadedKey = objectKey;
 
     throwIfStopping(shouldStop);
     await renewLease(job.id);
@@ -507,6 +529,12 @@ async function processJob(
 
     console.log(`VerseAI job ${job.id} is ready for admin review.`);
   } catch (error) {
+    if (uploadedKey) {
+      await cleanCancelledUpload(job.id, uploadedKey).catch((cleanupError) => {
+        console.error("Could not clean up cancelled Flow upload", job.id, cleanupError);
+      });
+    }
+
     if (error instanceof WorkerStoppingError) {
       await releaseLease(job.id);
       console.log(`VerseAI job ${job.id} paused for worker shutdown.`);
@@ -514,7 +542,7 @@ async function processJob(
     }
 
     if (error instanceof WorkerLeaseLostError) {
-      console.warn(`VerseAI job ${job.id} was taken over by another worker.`);
+      console.warn(`VerseAI job ${job.id} lost its lease or was cancelled.`);
       return;
     }
 

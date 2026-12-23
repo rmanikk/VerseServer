@@ -1138,3 +1138,27 @@
     padding: 18px;
   }
 }
+
+.auth-loading {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  color: #35c9bc;
+  background: radial-gradient(ellipse at center, #153038, #0d1622 55%, #090d14);
+}
+
+.auth-loading .brand {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-loading > svg {
+    animation: auth-spin 0.9s linear infinite;
+  }
+}
+
+@keyframes auth-spin {
+  to { transform: rotate(360deg); }
+}

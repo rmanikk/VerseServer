@@ -18,6 +18,7 @@ import {
   listProductionQueue,
   changeProductionStatus,
   rejectQueuedProductionRequest,
+  removeFailedProductionRequest,
 } from "./production-queue.controller.js";
 
 import {
@@ -39,6 +40,7 @@ router.patch("/:id/review-decision", requireAdmin, reviewReadyFlow);
 router.get("/production-queue", requireAdmin, listProductionQueue);
 router.patch("/:id/production-status", requireAdmin, changeProductionStatus);
 router.patch("/:id/reject", requireAdmin, rejectQueuedProductionRequest);
+router.patch("/:id/remove-from-queue", requireAdmin, removeFailedProductionRequest);
 
 // Admin request creation and review routes
 router.get("/available-songs", requireAdmin, listAvailableFlowSongsByAdmin);

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  Prisma,
   AudioAssetStatus,
   ArtistStatus,
   SongSource,
@@ -144,8 +145,7 @@ export async function listAdminSongs(input?: {
   const page = Math.max(1, input?.page ?? 1);
   const limit = Math.min(100, Math.max(1, input?.limit ?? 20));
 
-  const where = {
-    ...(input?.status ? { status: input.status } : {}),
+  const searchWhere = {
     ...(input?.search
       ? {
           OR: [
@@ -167,7 +167,8 @@ export async function listAdminSongs(input?: {
       : {}),
   };
 
-  const [songs, total] = await prisma.$transaction([
+  const where = { ...searchWhere, status: input?.status };
+  const [songs, grouped] = await prisma.$transaction([
     prisma.song.findMany({
       where,
       select: {
@@ -216,14 +217,28 @@ export async function listAdminSongs(input?: {
           orderBy: { createdAt: "desc" },
         },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * limit,
       take: limit,
     }),
-    prisma.song.count({ where }),
-  ]);
+    prisma.song.groupBy({
+      by: ["status"],
+      where: searchWhere,
+      _count: { _all: true },
+    }),
+  ], { isolationLevel: "RepeatableRead" });
+
+  const byStatus = new Map(grouped.map((group) => [group.status, group._count._all]));
+  const counts = {
+    total: grouped.reduce((sum, group) => sum + group._count._all, 0),
+    published: byStatus.get("APPROVED") ?? 0,
+    drafts: byStatus.get("DRAFT") ?? 0,
+    archived: byStatus.get("ARCHIVED") ?? 0,
+  };
+  const total = input?.status ? byStatus.get(input.status) ?? 0 : counts.total;
 
   return {
+    counts,
     songs: await Promise.all(
       songs.map(async (song) => {
         const { coverImageKey, ...songData } = song;
@@ -834,6 +849,12 @@ export async function updateAdminSong(
   });
 }
 
+export class SongActionError extends Error {
+  constructor(message: string, readonly status = 409) {
+    super(message);
+  }
+}
+
 export async function archiveAdminSong(songId: string) {
   const song = await prisma.song.findUnique({
     where: { id: songId },
@@ -845,15 +866,15 @@ export async function archiveAdminSong(songId: string) {
   });
 
   if (!song) {
-    throw new Error("Song not found.");
+    throw new SongActionError("Song not found.", 404);
   }
 
   if (song.source !== SongSource.ADMIN_UPLOAD) {
-    throw new Error("Artist-submitted songs cannot be archived through this endpoint.");
+    throw new SongActionError("Artist-submitted songs cannot be archived through this endpoint.");
   }
 
   if (song.status === SongStatus.ARCHIVED) {
-    throw new Error("Song is already archived.");
+    throw new SongActionError("Song is already archived.");
   }
 
   return prisma.song.update({
@@ -887,19 +908,19 @@ export async function restoreAdminSong(songId: string) {
   });
 
   if (!song) {
-    throw new Error("Song not found.");
+    throw new SongActionError("Song not found.", 404);
   }
 
   if (song.source !== SongSource.ADMIN_UPLOAD) {
-    throw new Error("Artist-submitted songs cannot be restored through this endpoint.");
+    throw new SongActionError("Artist-submitted songs cannot be restored through this endpoint.");
   }
 
   if (song.status !== SongStatus.ARCHIVED) {
-    throw new Error("Only archived songs can be restored.");
+    throw new SongActionError("Only archived songs can be restored.");
   }
 
   if (song.audioAssets.length === 0) {
-    throw new Error("This song has no ready audio asset and cannot be republished.");
+    throw new SongActionError("This song has no ready audio asset and cannot be republished.");
   }
 
   return prisma.song.update({
@@ -917,78 +938,125 @@ export async function restoreAdminSong(songId: string) {
     },
   });
 }
-/**
- * Permanently deletes an archived, admin-managed song.
- *
- * Artist-submitted songs and songs with submission history are protected.
- * B2 objects are removed before the database record is deleted.
- */
-export async function permanentlyDeleteAdminSong(songId: string) {
-  const song = await prisma.song.findUnique({
-    where: { id: songId },
-    select: {
-      id: true,
-      title: true,
-      coverImageKey: true,
-      audioAssets: {
-        select: { objectKey: true },
-      },
-      submissions: {
-        select: { id: true },
-        take: 1,
-      },
-      flowRequests: {
-        where: {
-          status: "APPROVED",
-          productionStatus: {
-            in: ["QUEUED", "IN_PRODUCTION", "FAILED"],
-          },
+
+async function deleteSongRecords(songId: string) {
+  return prisma.$transaction(async (tx) => {
+    // Block new foreign-key links until the delete commits.
+    await tx.$queryRaw`SELECT id FROM "Song" WHERE id = ${songId} FOR UPDATE`;
+    const song = await tx.song.findUnique({
+      where: { id: songId },
+      select: {
+        title: true,
+        coverImageKey: true,
+        audioAssets: {
+          where: { storageProvider: "b2", bucketName: env.B2_BUCKET_NAME },
+          select: { objectKey: true },
         },
-        select: { id: true },
-        take: 1,
       },
-    },
+    });
+    if (!song) throw new SongActionError("Song not found.", 404);
+
+    // Match worker and queue-removal lock order for existing attempts.
+    await tx.$queryRaw`
+      SELECT j.id FROM "FlowAiJob" j
+      JOIN "FlowRequest" r ON r.id = j."flowRequestId"
+      WHERE r."songId" = ${songId}
+      ORDER BY j.id FOR UPDATE OF j
+    `;
+
+    // Serialize with authorization and review, which update the request
+    // before creating a new attempt. Keep completed history and published video.
+    const requests = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "FlowRequest" WHERE "songId" = ${songId} ORDER BY id FOR UPDATE
+    `;
+    const ids = requests.map(({ id }) => id);
+    if (ids.length) {
+      const now = new Date();
+      await tx.flowAiJob.updateMany({
+        where: {
+          flowRequestId: { in: ids },
+          status: { in: ["PENDING", "SUBMITTING", "PROCESSING", "DOWNLOADING"] },
+        },
+        data: {
+          status: "CANCELLED",
+          stage: "cancelled",
+          workerId: null,
+          leaseExpiresAt: null,
+          nextRetryAt: null,
+          completedAt: now,
+          errorMessage: "Source song permanently deleted.",
+        },
+      });
+      await tx.flowRequest.updateMany({
+        where: { id: { in: ids }, status: { in: ["PENDING", "APPROVED"] } },
+        data: {
+          status: "REJECTED",
+          productionStatus: null,
+          responseMessage: "Source song permanently deleted.",
+          reviewedAt: now,
+        },
+      });
+    }
+
+    // Cascade removes credits, submissions and assets. Nullable song links
+    // on requests and Flows are cleared by the database.
+    await tx.song.delete({ where: { id: songId } });
+    return song;
   });
+}
 
-  if (!song) {
-    throw new Error("Song not found.");
+async function deleteUnreferencedSongObject(objectKey: string) {
+  // A job's audio snapshot can also be the input to a revision.
+  const references = await prisma.$transaction([
+    prisma.audioAsset.count({ where: { objectKey } }),
+    prisma.song.count({ where: { coverImageKey: objectKey } }),
+    prisma.artist.count({
+      where: { OR: [{ avatarImageKey: objectKey }, { coverImageKey: objectKey }] },
+    }),
+    prisma.artistApplication.count({
+      where: { OR: [{ photoImageKey: objectKey }, { photoUploadKey: objectKey }] },
+    }),
+    prisma.flowAiJob.count({
+      where: { audioObjectKey: objectKey, audioBucketName: env.B2_BUCKET_NAME },
+    }),
+    ...(env.B2_FLOWS_BUCKET_NAME === env.B2_BUCKET_NAME
+      ? [
+          prisma.flow.count({ where: { videoObjectKey: objectKey } }),
+          prisma.flowAiJob.count({ where: { videoObjectKey: objectKey } }),
+        ]
+      : []),
+  ]);
+  if (references.every((count) => count === 0)) await deleteB2Object(objectKey);
+}
+
+export async function permanentlyDeleteAdminSong(songId: string) {
+  // Concurrent authorization may lock the request before linking the song.
+  // Retry transaction conflicts before any irreversible storage operations.
+  let song;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      song = await deleteSongRecords(songId);
+      break;
+    } catch (error) {
+      const conflict = error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === "P2034" || (error.code === "P2010" && error.meta?.code === "40P01"));
+      if (!conflict || attempt >= 2) throw error;
+    }
   }
 
-  if (song.submissions.length > 0) {
-    throw new Error(
-      "This song has submission history and cannot be permanently deleted. Archive it instead.",
-    );
+  const keys = new Set(song.audioAssets.map((asset) => asset.objectKey));
+  if (song.coverImageKey) keys.add(song.coverImageKey);
+
+  let cleanupFailed = false;
+  for (const key of keys) {
+    try {
+      await deleteUnreferencedSongObject(key);
+    } catch (error) {
+      cleanupFailed = true;
+      console.error("Song storage cleanup failed", { songId, key, error });
+    }
   }
-
-  if (song.flowRequests.length > 0) {
-    throw new Error(
-      "This song is attached to an active production request. Finish or reject that request before deleting the song.",
-    );
-  }
-
-  const objectKeys = new Set<string>();
-
-  for (const asset of song.audioAssets) {
-    if (asset.objectKey) objectKeys.add(asset.objectKey);
-  }
-
-  if (song.coverImageKey) objectKeys.add(song.coverImageKey);
-
-  // Delete storage objects first. If storage cleanup fails, keep the DB record.
-  for (const objectKey of objectKeys) {
-    await deleteB2Object(objectKey);
-  }
-
-  // Relations configured with SetNull/Cascade preserve unrelated records.
-  await prisma.song.delete({
-    where: { id: songId },
-  });
-
-  return {
-    id: song.id,
-    title: song.title,
-    deleted: true,
-  };
+  return { id: songId, title: song.title, deleted: true, cleanupFailed };
 }
 
 export async function createAdminSongCoverUpload(

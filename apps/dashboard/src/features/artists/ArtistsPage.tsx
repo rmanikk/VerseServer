@@ -26,6 +26,7 @@ type Artist = {
   bio: string | null;
   status: ArtistStatus;
   avatarImageKey: string | null;
+  avatarImageUrl?: string | null;
   coverImageKey: string | null;
   createdAt: string;
   updatedAt: string;
@@ -62,6 +63,25 @@ function StatusBadge({ status }: { status: ArtistStatus }) {
       <span />
       {status === "INACTIVE" ? "ARCHIVED" : status}
     </span>
+  );
+}
+
+function ArtistAvatar({ url }: { url?: string | null }) {
+  const [status, setStatus] = useState<"loading" | "loaded" | "failed">("loading");
+
+  return (
+    <div className="artist-avatar">
+      {status !== "loaded" && <UserRound size={19} />}
+      {url && status !== "failed" && (
+        <img
+          src={url}
+          alt=""
+          hidden={status !== "loaded"}
+          onLoad={() => setStatus("loaded")}
+          onError={() => setStatus("failed")}
+        />
+      )}
+    </div>
   );
 }
 
@@ -477,9 +497,10 @@ export default function ArtistsPage() {
                 <tr key={artist.id}>
                   <td>
                     <div className="artist-identity">
-                      <div className="artist-avatar">
-                        <UserRound size={19} />
-                      </div>
+                      <ArtistAvatar
+                        key={artist.avatarImageUrl}
+                        url={artist.avatarImageUrl}
+                      />
                       <div>
                         <strong>{artist.name}</strong>
                         <span>/{artist.slug}</span>

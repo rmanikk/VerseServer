@@ -311,7 +311,8 @@
   flex-wrap: nowrap;
 }
 
-.flow-queue-row-accept {
+.flow-queue-row-accept,
+button.flow-queue-row-danger {
   display: inline-flex;
   width: 36px;
   height: 36px;
@@ -332,7 +333,21 @@
   transform: translateY(-1px);
 }
 
-.flow-queue-row-accept:disabled {
+.flow-queue-row-accept:disabled,
+.flow-queue-row-danger:disabled {
   opacity: 0.5;
   cursor: wait;
+}
+
+button.flow-queue-row-danger {
+  padding: 0;
+  border-color: #f8717166;
+  color: #f87171;
+  background: #ef44441f;
+}
+
+.flow-queue-row-danger:hover:not(:disabled) {
+  border-color: #f87171;
+  background: #ef444438;
+  transform: translateY(-1px);
 }

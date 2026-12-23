@@ -93,8 +93,22 @@ async function verifyArtistPhoto(
   }
 }
 
+async function signArtistPhoto(objectKey: string) {
+  const contentType = getPhotoContentType(objectKey);
+
+  if (!contentType) {
+    throw new Error("Unsupported artist photo format.");
+  }
+
+  return createB2DownloadUrl({
+    objectKey,
+    contentType,
+    expiresInSeconds: 300,
+  });
+}
+
 export async function listAdminArtists() {
-  return prisma.artist.findMany({
+  const artists = await prisma.artist.findMany({
     select: {
       id: true,
       name: true,
@@ -116,6 +130,15 @@ export async function listAdminArtists() {
     },
     orderBy: { name: "asc" },
   });
+
+  return Promise.all(
+    artists.map(async (artist) => ({
+      ...artist,
+      avatarImageUrl: artist.avatarImageKey
+        ? await signArtistPhoto(artist.avatarImageKey).catch(() => null)
+        : null,
+    })),
+  );
 }
 
 export async function getAdminArtistById(artistId: string) {
@@ -336,17 +359,7 @@ export async function getAdminArtistPhotoPreview(artistId: string) {
     throw new Error("This artist does not have a photo.");
   }
 
-  const contentType = getPhotoContentType(artist.avatarImageKey);
-
-  if (!contentType) {
-    throw new Error("Unsupported artist photo format.");
-  }
-
-  const imageUrl = await createB2DownloadUrl({
-    objectKey: artist.avatarImageKey,
-    contentType,
-    expiresInSeconds: 300,
-  });
+  const imageUrl = await signArtistPhoto(artist.avatarImageKey);
 
   return {
     artistId: artist.id,

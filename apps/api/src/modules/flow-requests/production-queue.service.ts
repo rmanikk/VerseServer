@@ -414,3 +414,49 @@ export async function rejectQueuedFlowRequest(requestId: string) {
     return { kind: "REJECTED" as const };
   });
 }
+
+export async function removeFailedFlowRequest(requestId: string, adminId: string) {
+  return prisma.$transaction(async (tx) => {
+    // Match the worker's job-before-request write order. Hold all attempts
+    // through the guarded update so a lease cannot change under the check.
+    await tx.$queryRaw`
+      SELECT id FROM "FlowAiJob" WHERE "flowRequestId" = ${requestId}
+      ORDER BY id FOR UPDATE
+    `;
+    const [request] = await tx.$queryRaw<
+      { status: FlowRequestStatus; productionStatus: FlowProductionStatus | null }[]
+    >`
+      SELECT status, "productionStatus" FROM "FlowRequest"
+      WHERE id = ${requestId} FOR UPDATE
+    `;
+    if (!request) return "NOT_FOUND";
+    if (request.status !== "APPROVED" || request.productionStatus !== "FAILED") {
+      return "INVALID_STATE";
+    }
+
+    const result = await tx.flowRequest.updateMany({
+      where: {
+        id: requestId,
+        status: "APPROVED",
+        productionStatus: "FAILED",
+        aiJobs: {
+          none: {
+            OR: [
+              { status: { notIn: ["FAILED", "CANCELLED", "COMPLETED"] } },
+              { leaseExpiresAt: { gt: new Date() } },
+              { workerId: { not: null }, leaseExpiresAt: null },
+            ],
+          },
+        },
+      },
+      data: {
+        status: "REJECTED",
+        productionStatus: null,
+        reviewedByAdminId: adminId,
+        reviewedAt: new Date(),
+        responseMessage: "Removed from the Production Queue after production failed.",
+      },
+    });
+    return result.count === 1 ? "REMOVED" : "ACTIVE_JOB";
+  });
+}

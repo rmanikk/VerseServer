@@ -3,6 +3,7 @@ import type { AdminRequest } from "../../middleware/admin-auth.middleware.js";
 
 import {
   productionQueueSchema,
+  removeFromQueueIdSchema,
   updateProductionStatusSchema,
 } from "./production-queue.schema.js";
 
@@ -10,6 +11,7 @@ import {
   getProductionQueue,
   updateProductionStatus,
   rejectQueuedFlowRequest,
+  removeFailedFlowRequest,
 } from "./production-queue.service.js";
 
 import { FlowProductionStatus } from "../../generated/prisma/client.js";
@@ -184,5 +186,41 @@ export async function rejectQueuedProductionRequest(
       success: false,
       message: "Unable to reject this Flow request.",
     });
+  }
+}
+
+export async function removeFailedProductionRequest(
+  req: AdminRequest,
+  res: Response,
+) {
+  if (!req.admin) {
+    return res.status(401).json({ success: false, message: "Admin authentication required." });
+  }
+
+  const id = removeFromQueueIdSchema.safeParse(req.params.id);
+  if (!id.success) {
+    return res.status(400).json({ success: false, message: "A valid request ID is required." });
+  }
+
+  try {
+    const outcome = await removeFailedFlowRequest(id.data, req.admin.id);
+    if (outcome === "NOT_FOUND") {
+      return res.status(404).json({ success: false, message: "Flow request not found." });
+    }
+    if (outcome !== "REMOVED") {
+      return res.status(409).json({
+        success: false,
+        message: outcome === "ACTIVE_JOB"
+          ? "Production work is still active. Refresh the queue and try again later."
+          : "Only approved requests with failed production can be removed.",
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      message: "Flow removed from the Production Queue successfully.",
+    });
+  } catch (error) {
+    console.error("Failed to remove Flow from queue:", error);
+    return res.status(500).json({ success: false, message: "Unable to remove this Flow." });
   }
 }

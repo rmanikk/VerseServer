@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity,
   ClipboardList,
@@ -8,6 +8,7 @@ import {
   Film,
   LayoutDashboard,
   ListChecks,
+  LoaderCircle,
   LogOut,
   Menu,
   Music2,
@@ -43,16 +44,44 @@ const navigation = [
   { label: "Songs", icon: Disc3 },
 ];
 
+const pages = [...navigation.map(({ label }) => label), "Storage", "Settings"];
+
+function pageHash(page: string) {
+  return "#" + page.toLowerCase().replaceAll(" ", "-");
+}
+
+function currentPage() {
+  return pages.find((page) => pageHash(page) === window.location.hash) ?? "Overview";
+}
+
 function App() {
   const { admin, loading, logout } = useAuth();
 
-  const [activePage, setActivePage] = useState("Overview");
+  const [activePage, setActivePage] = useState(currentPage);
+  const [flowCreated, setFlowCreated] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    function syncPage() {
+      const page = currentPage();
+      setActivePage(page);
+      setSidebarOpen(false);
+      if (page !== "Production Queue") setFlowCreated(false);
+    }
+
+    window.addEventListener("hashchange", syncPage);
+    return () => window.removeEventListener("hashchange", syncPage);
+  }, []);
+
 
   if (loading) {
     return (
-      <div className="auth-loading">
-        Verifying admin session...
+      <div className="auth-loading" role="status">
+        <div className="brand">
+          <div className="brand-mark"><Music2 size={22} strokeWidth={2.5} /></div>
+          <div><h1>VerseServer</h1><span>ADMIN CONSOLE</span></div>
+        </div>
+        <LoaderCircle size={30} aria-label="Loading dashboard" />
       </div>
     );
   }
@@ -78,7 +107,7 @@ function App() {
   };
 
   const selectPage = (page: string) => {
-    setActivePage(page);
+    window.location.assign(pageHash(page));
     setSidebarOpen(false);
   };
 
@@ -234,9 +263,14 @@ function App() {
           ) : activePage === "Song Submissions" ? (
             <SongSubmissionsPage />
           ) : activePage === "Flow Requests" ? (
-            <FlowRequestsPage />
+            <FlowRequestsPage
+              onCreated={() => {
+                setFlowCreated(true);
+                selectPage("Production Queue");
+              }}
+            />
           ) : activePage === "Production Queue" ? (
-            <ProductionQueuePage />
+            <ProductionQueuePage flowCreated={flowCreated} />
           ) : activePage === "Ready for Review" ? (
             <ReadyForReviewPage />
           ) : activePage === "Published Flows" ? (

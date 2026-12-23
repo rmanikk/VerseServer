@@ -101,7 +101,6 @@ router.patch(
 );
 
 // Permanent deletion is a separate DELETE endpoint.
-// The service must enforce that the song is archived.
 router.delete(
   "/admin/:songId",
   requireAdmin,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FlowProductionStatus } from "../../generated/prisma/client.js";
+export const removeFromQueueIdSchema = z.cuid();
 
 export const productionQueueSchema = z.object({
   productionStatus: z.enum([

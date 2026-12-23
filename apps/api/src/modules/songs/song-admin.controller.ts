@@ -24,6 +24,7 @@ import {
   confirmAdminSongAudioUploadAsDraft,
   bulkPublishAdminSongs,
   updateAdminSong,
+  SongActionError,
   archiveAdminSong,
   restoreAdminSong,
   permanentlyDeleteAdminSong,
@@ -66,6 +67,7 @@ export async function listAdminSongsController(
       message: "Admin songs retrieved successfully.",
       data: result.songs,
       pagination: result.pagination,
+      counts: result.counts,
     });
   } catch (error) {
     return next(error);
@@ -272,10 +274,20 @@ export async function updateAdminSongController(
   }
 }
 
+function songActionFailure(res: Response, error: unknown, action: string) {
+  if (error instanceof SongActionError) {
+    return res.status(error.status).json({ success: false, message: error.message });
+  }
+  if (error instanceof z.ZodError) {
+    return res.status(400).json({ success: false, message: "Invalid song ID." });
+  }
+  console.error("Song action failed", action, error);
+  return res.status(500).json({ success: false, message: `Could not ${action} this song.` });
+}
+
 export async function archiveAdminSongController(
   req: Request,
   res: Response,
-  next: NextFunction,
 ) {
   try {
     const params = adminSongIdSchema.parse({
@@ -290,14 +302,13 @@ export async function archiveAdminSongController(
       data: song,
     });
   } catch (error) {
-    return next(error);
+    return songActionFailure(res, error, "archive");
   }
 }
 
 export async function restoreAdminSongController(
   req: Request,
   res: Response,
-  next: NextFunction,
 ) {
   try {
     const params = adminSongIdSchema.parse({
@@ -312,14 +323,13 @@ export async function restoreAdminSongController(
       data: song,
     });
   } catch (error) {
-    return next(error);
+    return songActionFailure(res, error, "restore");
   }
 }
 
 export async function permanentlyDeleteAdminSongController(
   req: Request,
   res: Response,
-  next: NextFunction,
 ) {
   try {
     const params = adminSongIdSchema.parse({
@@ -330,10 +340,10 @@ export async function permanentlyDeleteAdminSongController(
 
     return res.status(200).json({
       success: true,
-      message: "Archived song permanently deleted.",
+      message: "Song permanently deleted.",
       data: result,
     });
   } catch (error) {
-    return next(error);
+    return songActionFailure(res, error, "permanently delete");
   }
 }

@@ -123,7 +123,7 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-export default function FlowRequestsPage() {
+export default function FlowRequestsPage({ onCreated }: { onCreated: () => void }) {
   const [status, setStatus] = useState<RequestStatus | "ALL">("PENDING");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<RequestListResponse | null>(null);
@@ -354,14 +354,20 @@ export default function FlowRequestsPage() {
         ),
       });
 
-      setSongCreateOpen(false);
-      setNotice(
-        response.message ||
-          (attaching
-            ? "Catalogue song linked. The request is now queued for production."
-            : "Flow created from the catalogue song and added to the Production Queue."),
-      );
+      if (!response?.success || !response.data?.id) {
+        throw new Error(response?.message || "Unable to complete the catalogue song action.");
+      }
 
+      setSongCreateOpen(false);
+      if (!attaching) {
+        setSelected(null);
+        onCreated();
+        return;
+      }
+
+      setNotice(
+        response.message || "Catalogue song linked. The request is now queued for production.",
+      );
       setSelected(response.data);
       setSongSearch("");
       setAvailableSongs([]);
